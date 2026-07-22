@@ -19,5 +19,14 @@
     "gen:vectors": "pnpm --filter @ghost-links/shared gen:vectors",
     "db:generate": "pnpm --filter @ghost-links/web db:generate",
     "db:migrate": "pnpm --filter @ghost-links/web db:migrate"
+  },
+  "devDependencies": {
+    "@ghost-links/sdk": "workspace:*",
+    "@ghost-links/shared": "workspace:*",
+    "@solana/spl-token": "^0.4.9",
+    "@solana/web3.js": "^1.98.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "~5.7.2"
   }
 }
