@@ -1,78 +1,194 @@
-import type { Metadata } from "next";
+import { CodeBlock } from '@/components/ghost-links/code-block'
+import { DocsLayout, DocsSectionBlock } from '@/components/ghost-links/docs-layout'
+import { InlineAlert } from '@/components/ghost-links/inline-alert'
+import { TechnicalRow } from '@/components/ghost-links/technical-details'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { programAddress } from '@/lib/ghost-links/app-config'
 
-export const metadata: Metadata = { title: "Developer docs" };
+export const metadata: Metadata = {
+  title: 'Documentation',
+  description:
+    'How Ghost Links work: creating a link, sharing it safely, claiming funds, expiry, and refunds.',
+}
 
-function H2({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-3 mt-10 text-base font-semibold tracking-tight">{children}</h2>;
-}
-function Code({ children }: { children: string }) {
-  return (
-    <pre className="mb-4 overflow-x-auto rounded-xl border border-border bg-surface p-4 font-mono text-[12.5px] leading-relaxed text-ink-dim">
-      {children}
-    </pre>
-  );
-}
+const SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'creating', label: 'Creating a link' },
+  { id: 'link-anatomy', label: 'Anatomy of a link' },
+  { id: 'sharing', label: 'Sharing safely' },
+  { id: 'claiming', label: 'Claiming' },
+  { id: 'expiry-refunds', label: 'Expiry & refunds' },
+  { id: 'recovery', label: 'Browser recovery' },
+  { id: 'fees', label: 'Fees' },
+  { id: 'developers', label: 'Developers' },
+]
 
 export default function DocsPage() {
+  const program = programAddress()
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12">
-      <h1 className="text-xl font-semibold tracking-tight">Developer documentation</h1>
-      <p className="mt-2 text-[13.5px] text-ink-dim">
-        Full documentation lives in the repository under <code className="font-mono text-[12.5px]">docs/</code>.
-        This page summarizes the integration surface.
-      </p>
+    <DocsLayout
+      title="Documentation"
+      description="Everything you need to know about creating, sharing, and claiming Ghost Links."
+      sections={SECTIONS}
+    >
+      <DocsSectionBlock id="overview" title="Overview">
+        <p>
+          A Ghost Link is a <strong>funded, one-time claim link</strong> for SOL or supported SPL
+          tokens on Solana. The sender escrows funds in an on-chain claim account and receives a
+          link. Whoever holds the full link can claim the funds into a wallet of their choice —
+          the sender never needs to know the recipient&apos;s address in advance.
+        </p>
+        <p>
+          Each link is single-use. Once claimed, expired-and-refunded, or refunded early, it is
+          permanently spent.
+        </p>
+        <InlineAlert tone="warning" title="Bearer instrument">
+          A Ghost Link works like cash: anyone holding the complete link can claim the funds.
+          Treat it with the same care as the money it carries. See the{' '}
+          <Link href="/security" className="underline underline-offset-2 hover:text-foreground">
+            security page
+          </Link>{' '}
+          for details.
+        </InlineAlert>
+      </DocsSectionBlock>
 
-      <H2>SDK</H2>
-      <Code>{`pnpm add @ghost-links/sdk @solana/web3.js
+      <DocsSectionBlock id="creating" title="Creating a link">
+        <p>Creating a Ghost Link takes three steps on the create page:</p>
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li>
+            <strong>Configure</strong> — choose an asset, amount, expiry window, and an optional
+            private note for the recipient.
+          </li>
+          <li>
+            <strong>Review</strong> — check the transfer summary, including fees, rent, the total
+            debit, and the refund address, then approve the funding transaction in your wallet.
+          </li>
+          <li>
+            <strong>Share</strong> — once the transaction confirms, you receive the claim link and
+            a QR code. Export the recovery file before sharing.
+          </li>
+        </ol>
+      </DocsSectionBlock>
 
-import { GhostLinksClient } from "@ghost-links/sdk";
+      <DocsSectionBlock id="link-anatomy" title="Anatomy of a link">
+        <p>A claim link has a public part and a private part:</p>
+        <CodeBlock
+          language="url"
+          code={`https://ghostlinks.app/claim/<claim-address>#<private-portion>
+                                 └── public ──┘ └──── private ────┘`}
+        />
+        <p>
+          The part after the <strong>#</strong> is a URL fragment. Browsers never send fragments
+          to any server, so the private portion stays between the sender and the recipient. The
+          claim page reads it locally to authorize the claim.
+        </p>
+        <InlineAlert tone="info" title="Why this matters">
+          If a link is shared without the portion after the #, the claim page will report that the
+          private link portion is missing. Always share the complete link.
+        </InlineAlert>
+      </DocsSectionBlock>
+
+      <DocsSectionBlock id="sharing" title="Sharing safely">
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>Share the link through a private channel — direct message, encrypted chat, or in person via QR code.</li>
+          <li>Never post a funded link publicly. Anyone who sees it first can claim it.</li>
+          <li>Avoid channels that generate link previews; some services fetch URLs you paste.</li>
+          <li>Send the link to one person only. It can be claimed exactly once.</li>
+        </ul>
+      </DocsSectionBlock>
+
+      <DocsSectionBlock id="claiming" title="Claiming">
+        <p>
+          Opening a complete claim link shows the amount, the expiry countdown, and any private
+          note. The recipient chooses where to receive the funds:
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Connected wallet</strong> — connect a Solana wallet and claim directly into it.
+          </li>
+          <li>
+            <strong>Manual address</strong> — paste any Solana address to receive the funds there,
+            no wallet connection required.
+          </li>
+        </ul>
+        <p>
+          Claiming submits a transaction that moves the escrowed funds to the chosen destination.
+          An Ed25519 signature produced locally from the private link portion authorizes the
+          claim and <strong>binds it to the destination address</strong> — the private key itself
+          never appears in the transaction, so an observer cannot redirect the claim. The transfer
+          is final: once confirmed, the link is spent and cannot be reused.
+        </p>
+      </DocsSectionBlock>
+
+      <DocsSectionBlock id="expiry-refunds" title="Expiry and refunds">
+        <p>
+          Every link has an expiry window chosen at creation — 1 hour, 24 hours, 7 days, or 30
+          days. Until the link expires, only the recipient can move the funds by claiming. After
+          expiry, the claim is disabled and the funds become <strong>refundable to the sender</strong>.
+        </p>
+        <p>
+          Refunds are triggered from the dashboard. The refund transaction returns the full
+          escrowed amount to the wallet that created the link and permanently closes the claim.
+        </p>
+        <InlineAlert tone="info" title="Unclaimed funds are never lost">
+          Funds sit in an on-chain escrow account either until they are claimed or until you
+          refund them after expiry. Nothing is burned or forfeited.
+        </InlineAlert>
+      </DocsSectionBlock>
+
+      <DocsSectionBlock id="recovery" title="Browser recovery">
+        <p>
+          When you create a link, this browser can keep a local recovery record so you can re-open
+          the claim link later from the dashboard. Recovery data never leaves your device.
+        </p>
+        <p>
+          Use <strong>Export Recovery</strong> — on the create success screen or on a dashboard
+          card — to download a recovery file. Store it somewhere safe; if you clear your browser
+          data without exporting, the only remaining copy of the link is the one you shared.
+        </p>
+      </DocsSectionBlock>
+
+      <DocsSectionBlock id="fees" title="Fees">
+        <p>Each link involves three kinds of cost, all shown in the review summary before you sign:</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Protocol fee</strong> — a small fee charged by the Ghost Links program at
+            creation.
+          </li>
+          <li>
+            <strong>Network fee</strong> — the standard Solana transaction fee (fractions of a
+            cent).
+          </li>
+          <li>
+            <strong>Account rent</strong> — a refundable deposit for the on-chain claim account,
+            returned when the claim account closes on claim or refund.
+          </li>
+        </ul>
+      </DocsSectionBlock>
+
+      <DocsSectionBlock id="developers" title="Developers">
+        <p>
+          Ghost Links ships an open TypeScript SDK (<strong>@ghost-links/sdk</strong>) and a
+          versioned REST API. Full references live in the repository under{' '}
+          <code className="rounded bg-surface-raised px-1 py-0.5 font-mono text-[12px]">docs/</code>{' '}
+          (SDK.md and API.md). No endpoint ever accepts the private bearer key — request schemas
+          are strict and reject it.
+        </p>
+        <CodeBlock
+          language="ts"
+          code={`import { GhostLinksClient } from "@ghost-links/sdk";
 
 const client = new GhostLinksClient({ connection, programId, network: "devnet" });
-
-// Create: generates the secret locally, returns an unsigned transaction
-const prepared = await client.createSolClaim({
-  amountLamports: 500_000_000n,
-  expiresAt: BigInt(Math.floor(Date.now() / 1000) + 86_400),
-  creator: wallet.publicKey,
-});
-// prepared.claimUrl — hand this to the recipient; the fragment never
-// reaches any server.
-
-// Claim (bearer): no signature needed beyond a fee payer
-const tx = await client.buildClaimSolTransaction({ secret, recipient });`}</Code>
-
-      <H2>REST API (v1)</H2>
-      <Code>{`GET  /api/v1/config                      public configuration
-GET  /api/v1/tokens                      supported assets
-POST /api/v1/claims/prepare              fee quote + blockhash + expected PDA
-POST /api/v1/claims/register             register public metadata (chain-verified)
-GET  /api/v1/claims/:publicId            claim status (chain-first)
-GET  /api/v1/wallets/:address/claims     claims created by a wallet
-POST /api/v1/transactions/confirm        record claim/refund signatures
-POST /api/v1/claims/sponsor              sponsored claim (feature-flagged)`}</Code>
-      <p className="mb-4 text-[13.5px] leading-relaxed text-ink-dim">
-        No endpoint accepts a claim secret; request schemas are strict and reject unknown
-        fields. The server independently verifies every registration against on-chain
-        state before storing it.
-      </p>
-
-      <H2>Commitment scheme</H2>
-      <Code>{`secret     = 32 bytes from crypto.getRandomValues
-commitment = SHA-256("ghost-links-v1" || secret)
-claim PDA  = find_program_address(["ghost-link", commitment], program_id)
-claim URL  = https://<host>/claim/<claim-pda>#<base64url(secret)>`}</Code>
-
-      <H2>On-chain program</H2>
-      <p className="text-[13.5px] leading-relaxed text-ink-dim">
-        Instructions: <code className="font-mono text-[12px]">create_sol_claim</code>,{" "}
-        <code className="font-mono text-[12px]">create_spl_claim</code>,{" "}
-        <code className="font-mono text-[12px]">claim_sol</code>,{" "}
-        <code className="font-mono text-[12px]">claim_spl</code>,{" "}
-        <code className="font-mono text-[12px]">refund_sol</code>,{" "}
-        <code className="font-mono text-[12px]">refund_spl</code>. The program recomputes the
-        commitment on-chain from the presented secret; state transitions are strictly
-        Created → Claimed or Created → Refunded (after expiry, creator-signed only).
-      </p>
-    </div>
-  );
+const prepared = await client.createSolClaim({ amountLamports, expiresAt, creator });
+// prepared.claimUrl → https://…/claim/<id>#<bearer-seed>  (fragment stays local)`}
+        />
+        <dl className="flex flex-col rounded-md border border-border bg-surface-raised px-3 py-1.5">
+          <TechnicalRow label="Deployed program" value={program} />
+          <TechnicalRow label="SDK package" value="@ghost-links/sdk" mono={false} />
+          <TechnicalRow label="Claim message domain" value="ghost-links-claim-v1" />
+        </dl>
+      </DocsSectionBlock>
+    </DocsLayout>
+  )
 }

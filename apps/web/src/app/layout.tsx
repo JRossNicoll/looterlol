@@ -1,36 +1,43 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter";
+import { Inter } from "next/font/google";
 import "@solana/wallet-adapter-react-ui/styles.css";
 import "./globals.css";
 import { Providers } from "@/components/providers";
-import { Header } from "@/components/header";
-import { Footer } from "@/components/footer";
+import { AppHeader } from "@/components/ghost-links/app-header";
+import { AppFooter } from "@/components/ghost-links/app-footer";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
-    default: "Ghost Links — walletless payment links on Solana",
+    default: "Ghost Links — send crypto with a link",
     template: "%s · Ghost Links",
   },
   description:
-    "Deposit SOL or tokens into a non-custodial escrow and share a one-time claim link. The recipient chooses where the funds are delivered.",
+    "Create a funded, one-time claim link for SOL or supported tokens on a non-custodial Solana escrow. The recipient chooses the wallet that receives it.",
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0e11",
+  colorScheme: "dark",
+  themeColor: "#0b0d0c",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-dvh bg-bg text-ink antialiased">
+    <html lang="en" className={`${inter.variable} bg-background`}>
+      <body className="min-h-dvh bg-background text-foreground antialiased">
         <Providers>
           <div className="flex min-h-dvh flex-col">
-            <Header />
-            <main className="flex-1">{children}</main>
-            <Footer />
+            <AppHeader />
+            <div className="flex-1">{children}</div>
+            <AppFooter />
           </div>
         </Providers>
       </body>
