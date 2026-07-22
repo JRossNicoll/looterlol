@@ -34,8 +34,8 @@ allowlist (`mint`, `symbol`, `decimals`, `tokenProgram`, …).
 ## POST /claims/prepare
 
 Transaction-building metadata. Body:
-`{ network, asset: "SOL" | mint, amountRaw, expiration: "1h"|"24h"|"7d"|"30d"|"never", creator, commitment }`
-(commitment = 64-char hex; the secret itself must never be sent).
+`{ network, asset: "SOL" | mint, amountRaw, expiration: "1h"|"24h"|"7d"|"30d", creator, bearerPubkey }`
+(bearerPubkey = base58 Ed25519 public key; the private seed must never be sent).
 
 Returns `{ expectedPda, protocolFeeBps, protocolFee, totalDebit, expiresAt,
 blockhash, lastValidBlockHeight, feeRecipient, token }`.
@@ -44,10 +44,10 @@ blockhash, lastValidBlockHeight, feeRecipient, token }`.
 ## POST /claims/register
 
 Registers public metadata after a deposit. Body:
-`{ network, publicId, commitment, creator, assetMint, amountRaw, expiresAt, creationSignature }`.
+`{ network, publicId, bearerPubkey, creator, assetMint, amountRaw, expiresAt, creationSignature }`.
 
 The server loads the claim account from chain and rejects (422) any mismatch
-of commitment, creator, mint, amount, or expiry — client values are never
+of bearer key, creator, mint, amount, or expiry — client values are never
 trusted. 201 on success; 202 in pure-chain mode (no database).
 
 ## GET /claims/:publicId
@@ -82,6 +82,6 @@ the asserted transition (409 otherwise).
 
 404 unless `ENABLE_SPONSORED_CLAIMS=true`. Body:
 `{ publicId, transaction }` — base64 legacy transaction with the relayer as
-fee payer. The relayer verifies a strict claim-only template, simulates
+fee payer. The relayer verifies a strict [ed25519 verify, claim] template, simulates
 within compute/fee caps, signs as fee payer only, submits, and returns
 `{ signature }`. Additional per-IP and per-claim hourly limits apply.

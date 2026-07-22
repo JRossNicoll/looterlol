@@ -31,11 +31,12 @@ prepared.claimUrl;     // https://app.example.com/claim/<pda>#<secret>
 prepared.transaction;  // unsigned Transaction — sign with the creator wallet
 prepared.protocolFee;  // bigint quote
 
-// CLAIM (bearer — no recipient signature required)
+// CLAIM (bearer — the seed signs a recipient-bound message locally;
+// the SDK emits [ed25519 verify, claim] and never puts the seed on-chain)
 const tx = await client.buildClaimSolTransaction({ secret, recipient });
 
 // REFUND (creator-signed, after expiry)
-const refundTx = await client.buildRefundSolTransaction({ commitment, creator });
+const refundTx = await client.buildRefundSolTransaction({ bearerPubkey, creator });
 
 // READ
 const claim = await client.getClaim(claimPda);       // decoded account or null
@@ -50,15 +51,23 @@ SPL variants: `createSplClaim`, `buildClaimSplTransaction`,
 ## Primitives
 
 ```ts
-generateSecret(): ClaimSecret                    // 32 CSPRNG bytes
-createCommitment(secret): Promise<Commitment>    // SHA-256(domain || secret)
+generateSecret(): ClaimSecret                    // 32 CSPRNG bytes (bearer seed)
+generateNonce(): bigint                          // non-zero u64 per-claim nonce
+deriveBearerKeypair(seed) / deriveBearerPubkey(seed)  // Ed25519 from the seed
+buildClaimMessage({genesisHash, programId, claimPda, recipient, nonce, expiresAt})
+signClaimMessage(seed, message)                  // detached Ed25519 signature
+ed25519VerifyInstruction({bearerPubkey, message, signature})  // native precompile ix
 encodeSecret(secret) / decodeSecret(str)         // base64url, length-checked
-deriveClaimPda(commitment, programId)            // ["ghost-link", commitment]
+deriveClaimPda(bearerPubkey, programId)          // ["ghost-link", bearerPubkey]
 deriveConfigPda(programId)                       // ["config"]
 createClaimUrl(origin, publicId, secret)
 parseClaimUrl(url)   // { publicClaimId, secret | null } — null on stripped fragments
 decodeGhostClaim(bytes) / decodeProtocolConfig(bytes)
 ```
+
+The high-level `buildClaim*Transaction` helpers do the message-building and
+signing for you; the primitives are exposed for callers composing custom
+transactions (e.g. the relayer path).
 
 Instruction-level builders (`createSolClaimInstruction`, `claimSolInstruction`,
 `refundSolInstruction`, SPL variants, and the admin instructions) are exported
