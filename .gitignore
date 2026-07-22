@@ -1,0 +1,33 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# builds
+.next/
+dist/
+out/
+target/
+!programs/ghost_links/target/idl
+.anchor/
+test-ledger/
+
+# env — never commit real secrets
+.env
+.env.local
+.env.*.local
+
+# logs
+*.log
+npm-debug.log*
+
+# editor/os
+.DS_Store
+.idea/
+*.swp
+
+# playwright
+playwright-report/
+test-results/
+
+# drizzle local artifacts
+apps/web/drizzle/meta/_journal.json.bak

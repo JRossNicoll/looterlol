@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "description": "Cross-language commitment/PDA vectors. Consumed by packages/shared tests (Vitest) and programs/ghost_links (cargo test). Regenerate with pnpm gen:vectors.",
+  "vectors": [
+    {
+      "name": "all-zero",
+      "secretHex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "encodedSecret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "domain": "ghost-links-v1",
+      "commitmentHex": "72ab39caf5a358b48807dd09456fc545c829e72691156ccca02e17a1ca2e762d",
+      "programId": "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+      "claimSeed": "ghost-link",
+      "expectedPda": "5DEgDEzNzyvc4D73r2ARaf47CZf9EaJ4F9ie7dupcbrB",
+      "pdaBump": 255
+    },
+    {
+      "name": "all-ff",
+      "secretHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "encodedSecret": "__________________________________________8",
+      "domain": "ghost-links-v1",
+      "commitmentHex": "59e26aba1b8ba33da040a3bcb4e15b3dd587427465a22b54b8d98193aeac6258",
+      "programId": "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+      "claimSeed": "ghost-link",
+      "expectedPda": "76ncYxbMBsqjASFCukcP6Xpt5cJ2xijEfFPHQxF6fC3U",
+      "pdaBump": 254
+    },
+    {
+      "name": "ascending",
+      "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "encodedSecret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "domain": "ghost-links-v1",
+      "commitmentHex": "692cf1f3269b3bdf62d43902a62817f1d416a8fe80ada9ef3495b0adf38f77bc",
+      "programId": "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+      "claimSeed": "ghost-link",
+      "expectedPda": "AKG4Gnin4xf5AjSwzNe4jEzoyXiu1qHJDN7SSaBH3Yx6",
+      "pdaBump": 253
+    },
+    {
+      "name": "descending",
+      "secretHex": "fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0efeeedecebeae9e8e7e6e5e4e3e2e1e0",
+      "encodedSecret": "__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA",
+      "domain": "ghost-links-v1",
+      "commitmentHex": "07b9ce4bacb79467e68bef4161a6aef833e8b86489e5cde418f9ae7a3d7e3417",
+      "programId": "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+      "claimSeed": "ghost-link",
+      "expectedPda": "Bb1xHGSTdEX1MQ6JVrVZsPtHhbv9aAA9uN4mtWXQLyWh",
+      "pdaBump": 255
+    },
+    {
+      "name": "deadbeef-repeat",
+      "secretHex": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+      "encodedSecret": "3q2-796tvu_erb7v3q2-796tvu_erb7v3q2-796tvu8",
+      "domain": "ghost-links-v1",
+      "commitmentHex": "eaa89aef79405597d019ba7e05c3f2e124ec6a8c0ded88c9fc1a615aa11bfcbf",
+      "programId": "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+      "claimSeed": "ghost-link",
+      "expectedPda": "FJJ194yZRBPF7osKBG2hVGi3ivGS95sdvy2woKkijYFY",
+      "pdaBump": 255
+    },
+    {
+      "name": "sha256-of-ascii-ghost",
+      "secretHex": "ead6ef03d61ee60c533d6d450c50a1e559a8a37f6b796a4094cd0dac6b744428",
+      "encodedSecret": "6tbvA9Ye5gxTPW1FDFCh5Vmoo39reWpAlM0NrGt0RCg",
+      "domain": "ghost-links-v1",
+      "commitmentHex": "b1c20ef9399b57c6d2ae0d381247eb6bfb31f5b49d931e33e17da133d44fe757",
+      "programId": "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+      "claimSeed": "ghost-link",
+      "expectedPda": "3LEzvRetjigAeraEHnpCRUFAXaJrXYJG1qNLHZEvCqJ7",
+      "pdaBump": 253
+    }
+  ]
+}
