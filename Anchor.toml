@@ -1,0 +1,31 @@
+[toolchain]
+anchor_version = "0.31.1"
+solana_version = "2.1.21"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+ghost_links = "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy"
+
+[programs.devnet]
+ghost_links = "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy"
+
+[registry]
+url = "https://api.apr.dev"
+
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "pnpm exec tsx --test tests/ghost_links.test.ts"
+
+[test]
+startup_wait = 20000
+
+[test.validator]
+bind_address = "127.0.0.1"
+ledger = ".anchor/test-ledger"
+rpc_port = 8899
