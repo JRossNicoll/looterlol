@@ -8,6 +8,16 @@
 | 2 | Devnet | dev/team keypair | env var (dev key) | CI green |
 | 3 | Mainnet-beta | **multisig (e.g. Squads), mandatory** | **KMS-backed signer, mandatory** | **external audit, mandatory** |
 
+### Deployed program ids
+
+| Cluster | Program id |
+|---|---|
+| Localnet (committed dev keypair) | `3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy` |
+| Devnet (fresh keypair, hardening verification) | `FCqys5M6ZqYg7Ff3uEdCgkjYgSoMVB8mZSBFPji297dc` |
+
+The devnet id was generated fresh for this deployment — the committed localnet
+keypair is never deployed beyond localnet.
+
 ## Program deployment
 
 ### Devnet

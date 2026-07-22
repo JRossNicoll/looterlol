@@ -100,8 +100,8 @@ results. Transitive deps pinned so the Rust 1.79 BPF toolchain can build.
 - [x] H1 — program rewrite (ed25519 sysvar verification, mandatory expiry, close)
 - [x] H2 — shared/SDK/vectors (bearer keys, canonical message, dalek-verified vectors)
 - [x] H3 — web app (create/claim/vault/API/indexer/relayer)
-- [ ] H4 — real anchor build + localnet test suite in WSL
-- [ ] H5 — SDK-vs-IDL drift test against generated IDL
-- [ ] H6 — real PostgreSQL migration + constraint/indexer tests
-- [ ] H7 — devnet deploy (fresh keypair) + real create/claim/refund flows
+- [x] H4 — real anchor build + localnet test suite in WSL
+- [x] H5 — SDK-vs-IDL drift test against generated IDL
+- [x] H6 — real PostgreSQL migration + constraint/indexer tests
+- [x] H7 — devnet deploy (fresh keypair) + real create/claim/refund flows
 - [x] H8 — docs (ACCOUNT_STORAGE, security/threat/SDK/API/deploy updates)
