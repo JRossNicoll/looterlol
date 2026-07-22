@@ -1,32 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("home page renders honest copy and the program address", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Send crypto with a link." })).toBeVisible();
-  await expect(page.getByText(/does not provide cryptographic unlinkability/)).toBeVisible();
-  // No anonymity claims anywhere.
-  const body = await page.textContent("body");
-  expect(body).not.toMatch(/untraceable|fully anonymous|invisible/i);
-});
+const PROGRAM_ID = "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy";
 
-test("security headers are applied", async ({ page }) => {
-  const response = await page.goto("/");
-  expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
-  expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
-  const claimResponse = await page.goto("/claim/3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy");
-  expect(claimResponse?.headers()["cache-control"]).toContain("no-store");
-});
-
-test("create page requires a wallet", async ({ page }) => {
+async function mockConfigAndTokens(page: Page) {
   await page.route("**/api/v1/config", (r) =>
     r.fulfill({
       json: {
         network: "localnet",
-        programId: "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
+        programId: PROGRAM_ID,
         protocolFeeBps: 25,
         feeRecipient: null,
         minSolLamports: "1000000",
         maxSolLamports: "100000000000",
+        maxClaimLifetimeSeconds: 2_592_000,
         sponsoredClaimsEnabled: false,
         explorerUrl: "https://explorer.solana.com",
         relayerPubkey: null,
@@ -45,16 +31,59 @@ test("create page requires a wallet", async ({ page }) => {
             decimals: 9,
             logoUri: null,
             enabled: true,
+            tokenProgram: "11111111111111111111111111111111",
           },
         ],
       },
     }),
   );
+}
+
+test("home page renders honest copy and makes no anonymity claims", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Send crypto with a link." })).toBeVisible();
+  await expect(page.getByText(/not an anonymity mixer/i).first()).toBeVisible();
+  const body = (await page.textContent("body")) ?? "";
+  expect(body).not.toMatch(/untraceable|fully anonymous|invisible|unlinkable/i);
+});
+
+test("security headers are applied and claim pages are no-store", async ({ page }) => {
+  const response = await page.goto("/");
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
+  const claimResponse = await page.goto(`/claim/${PROGRAM_ID}`);
+  expect(claimResponse?.headers()["cache-control"]).toContain("no-store");
+});
+
+test("no page-body horizontal overflow at desktop and mobile widths", async ({ page }) => {
+  for (const width of [390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const noOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+    );
+    expect(noOverflow, `overflow at ${width}px`).toBe(true);
+  }
+});
+
+test("create page shows the configure form and requires a wallet", async ({ page }) => {
+  await mockConfigAndTokens(page);
   await page.goto("/create");
-  await expect(page.getByRole("button", { name: /connect a wallet to continue/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create a Ghost Link" })).toBeVisible();
+  await expect(page.getByText(/Wallet not connected/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: /connect wallet/i }).first()).toBeVisible();
 });
 
 test("dashboard prompts for wallet connection", async ({ page }) => {
+  await mockConfigAndTokens(page);
   await page.goto("/dashboard");
-  await expect(page.getByRole("button", { name: /connect wallet/i })).toBeVisible();
+  await expect(page.getByText(/Connect a wallet to see your links/i)).toBeVisible();
+});
+
+test("docs and security pages render", async ({ page }) => {
+  await page.goto("/docs");
+  await expect(page.getByRole("heading", { name: "Documentation" })).toBeVisible();
+  await page.goto("/security");
+  await expect(page.getByRole("heading", { name: "Security", exact: true })).toBeVisible();
+  await expect(page.getByText(/does not provide cryptographic unlinkability/i)).toBeVisible();
 });

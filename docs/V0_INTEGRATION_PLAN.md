@@ -96,11 +96,11 @@ apps/web/src/app/design-preview/       ← v0 demo flows + demo-data (noindex)
 
 ## Phases
 
-- [ ] P1 — plan, safety tag, deps, tokens, cn
-- [ ] P2 — port components, shell (layout/header/footer/wallet)
-- [ ] P3 — home, docs, security
-- [ ] P4 — create page (real logic)
-- [ ] P5 — claim page (security-preserving)
-- [ ] P6 — dashboard (real claims/refund/recovery)
-- [ ] P7 — isolate demo under /design-preview
-- [ ] P8 — tests, verification, screenshots, report
+- [x] P1 — plan, safety tag, deps, tokens, cn
+- [x] P2 — port components, shell (layout/header/footer/wallet)
+- [x] P3 — home, docs, security
+- [x] P4 — create page (real logic)
+- [x] P5 — claim page (security-preserving)
+- [x] P6 — dashboard (real claims/refund/recovery)
+- [x] P7 — isolate demo under /design-preview
+- [x] P8 — tests, verification, screenshots, report
