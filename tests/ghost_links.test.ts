@@ -447,7 +447,12 @@ describe("signature authorization attacks", () => {
       creator: creator.publicKey,
       recipient: claimer.publicKey,
     });
-    await expectFailure(send([ed, claim], [claimer]), /precompile|signature|invalid/i);
+    // The native ed25519 program rejects the bad signature at instruction 0,
+    // failing the whole transaction (custom program error 0x2).
+    await expectFailure(
+      send([ed, claim], [claimer]),
+      /Instruction 0|custom program error: 0x2|precompile|signature|invalid/i,
+    );
   });
 
   test("missing verification instruction", async () => {
@@ -686,7 +691,13 @@ describe("SPL claims", () => {
     );
     const [ed, claimIx] = splClaimIxs(made, claimer.publicKey, recipientAta);
     claimIx!.keys[3] = { pubkey: creatorAta, isSigner: false, isWritable: true };
-    await expectFailure(send([ed!, claimIx!], [claimer]), /ConstraintAssociated|associated/i);
+    // The substituted account is not the claim PDA's escrow ATA: Anchor's
+    // associated-token constraints check the token owner, so the rejection
+    // surfaces as ConstraintTokenOwner (2015) — still a hard rejection.
+    await expectFailure(
+      send([ed!, claimIx!], [claimer]),
+      /ConstraintAssociated|ConstraintTokenOwner|associated|token owner/i,
+    );
   });
 
   test("unsupported mint and overflow amounts are rejected at creation", async () => {

@@ -134,7 +134,7 @@ jobs:
       - name: Run migrations
         run: pnpm --filter @ghost-links/web db:migrate
       - name: Constraint + indexer integration tests
-        run: pnpm --filter @ghost-links/web exec vitest run test/db/constraints.integration.ts
+        run: pnpm --filter @ghost-links/web exec vitest run test/db/constraints.integration.test.ts
 
   security:
     name: Secret scan + dependency audit

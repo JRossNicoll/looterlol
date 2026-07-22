@@ -71,17 +71,19 @@ describe.skipIf(!hasIdl)("SDK matches the generated Anchor IDL", () => {
   it("GhostClaim field order/types match the SDK decoder expectations", () => {
     const ty = idl.types.find((t) => t.name === "GhostClaim");
     expect(ty).toBeTruthy();
+    // Anchor 0.31 emits Rust field names (snake_case) in the IDL. The order —
+    // which is what the SDK's positional borsh decoder depends on — must match.
     const names = (ty!.type.fields ?? []).map((f) => f.name);
     expect(names).toEqual([
       "version",
       "creator",
-      "assetMint",
-      "bearerPubkey",
+      "asset_mint",
+      "bearer_pubkey",
       "nonce",
       "amount",
-      "protocolFee",
-      "createdAt",
-      "expiresAt",
+      "protocol_fee",
+      "created_at",
+      "expires_at",
       "bump",
     ]);
   });
@@ -92,14 +94,14 @@ describe.skipIf(!hasIdl)("SDK matches the generated Anchor IDL", () => {
     const names = (ty!.type.fields ?? []).map((f) => f.name);
     expect(names).toEqual([
       "admin",
-      "feeRecipient",
-      "protocolFeeBps",
-      "minSolLamports",
-      "maxSolLamports",
-      "maxClaimLifetimeSeconds",
-      "genesisHash",
+      "fee_recipient",
+      "protocol_fee_bps",
+      "min_sol_lamports",
+      "max_sol_lamports",
+      "max_claim_lifetime_seconds",
+      "genesis_hash",
       "paused",
-      "supportedMints",
+      "supported_mints",
       "bump",
     ]);
   });
