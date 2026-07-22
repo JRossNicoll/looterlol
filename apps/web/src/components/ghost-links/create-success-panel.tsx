@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils'
 import { truncateSignature } from '@/lib/ghost-links/formatting'
 import type { ClaimLinkDisplayProps } from '@/lib/ghost-links/types'
-import { Check, Download } from 'lucide-react'
+import { Check, Download, QrCode } from 'lucide-react'
 import { ExplorerLink } from './address-display'
 import { ClaimLinkDisplay } from './claim-link-display'
 import { InlineAlert } from './inline-alert'
@@ -19,6 +19,8 @@ export type CreateSuccessPanelProps = {
   explorerHref?: string
   /** Value encoded in the QR code — the integrating app decides what is safe. */
   qrValue: string
+  /** Optional PNG data URL for downloading the QR as a claim card. */
+  qrDownloadHref?: string
   claimLink: ClaimLinkDisplayProps
   onExportRecovery: () => void
   className?: string
@@ -36,6 +38,7 @@ export function CreateSuccessPanel({
   transactionSignature,
   explorerHref,
   qrValue,
+  qrDownloadHref,
   claimLink,
   onExportRecovery,
   className,
@@ -75,6 +78,16 @@ export function CreateSuccessPanel({
       <div className="flex flex-col items-center gap-4 border-t border-border pt-4 sm:flex-row sm:items-start sm:justify-between">
         <QRCodePanel value={qrValue} />
         <div className="flex w-full flex-col gap-3 sm:max-w-[15rem]">
+          {qrDownloadHref ? (
+            <a
+              href={qrDownloadHref}
+              download="ghost-link-qr.png"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-raised px-4 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+            >
+              <QrCode className="size-4" aria-hidden="true" />
+              Download QR card
+            </a>
+          ) : null}
           <button
             type="button"
             onClick={onExportRecovery}

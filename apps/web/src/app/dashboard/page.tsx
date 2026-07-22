@@ -1,155 +1,114 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { PublicKey } from "@solana/web3.js";
+import { useRouter } from "next/navigation";
+import { PublicKey, Transaction } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { NATIVE_SOL_SENTINEL, encodeSecret } from "@ghost-links/shared";
+import { Download, Upload } from "lucide-react";
+import { NATIVE_SOL_SENTINEL, encodeSecret, rawToUi } from "@ghost-links/shared";
 import {
+  decodeGhostClaim,
   refundSolInstruction,
   refundSplInstruction,
-  decodeGhostClaim,
 } from "@ghost-links/sdk";
-import { Transaction } from "@solana/web3.js";
+import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { DashboardView, type DashboardTab } from "@/components/ghost-links/dashboard-view";
+import { InlineAlert } from "@/components/ghost-links/inline-alert";
 import { api, type WalletClaimDto } from "@/lib/client-api";
-import { vaultExport, vaultGet, vaultImport } from "@/lib/vault";
-import { explorerTx, formatAmount, formatUnix, relativeExpiry, shortAddress } from "@/lib/format";
+import { explorerTxHref, programAddress, protocolNetwork } from "@/lib/ghost-links/app-config";
+import type { GhostClaimDisplay, TransactionStage } from "@/lib/ghost-links/types";
+import { normalizeTxError } from "@/lib/ghost-links/tx-errors";
+import { vaultExport, vaultGet, vaultImport, vaultList } from "@/lib/vault";
 
 export default function DashboardPage() {
-  const wallet = useWallet();
-  const { setVisible } = useWalletModal();
-
-  if (!wallet.connected || !wallet.publicKey) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="mx-auto mt-2 max-w-md text-[13px] text-ink-dim">
-          Connect the wallet you used to create Ghost Links to see their status and
-          refund expired ones.
-        </p>
-        <button
-          onClick={() => setVisible(true)}
-          className="mt-6 rounded-lg bg-accent px-5 py-2.5 text-[13px] font-semibold text-bg"
-        >
-          Connect wallet
-        </button>
-      </div>
-    );
-  }
-  return <DashboardBody address={wallet.publicKey.toBase58()} />;
-}
-
-function DashboardBody({ address }: { address: string }) {
-  const queryClient = useQueryClient();
-  const claimsQuery = useQuery({
-    queryKey: ["wallet-claims", address],
-    queryFn: () => api.walletClaims(address),
-  });
-  const configQuery = useQuery({ queryKey: ["config"], queryFn: api.config });
-  const config = configQuery.data;
-
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Your Ghost Links</h1>
-          <p className="mt-1 text-[12.5px] text-ink-dim">
-            Created by <span className="font-mono">{shortAddress(address, 6)}</span>
-          </p>
-        </div>
-        <RecoveryControls
-          onImported={() => queryClient.invalidateQueries({ queryKey: ["wallet-claims"] })}
-        />
-      </div>
-
-      {claimsQuery.isLoading ? (
-        <p className="mt-8 text-[13px] text-ink-dim">Loading…</p>
-      ) : claimsQuery.data?.degraded ? (
-        <p className="mt-8 rounded-xl border border-border bg-surface p-4 text-[13px] text-ink-dim">
-          The claim index is unavailable (no database configured). On-chain claims still
-          work; history cannot be listed right now.
-        </p>
-      ) : !claimsQuery.data?.claims.length ? (
-        <p className="mt-8 rounded-xl border border-border bg-surface p-4 text-[13px] text-ink-dim">
-          No Ghost Links yet. <a href="/create" className="text-ink underline underline-offset-2">Create one</a>.
-        </p>
-      ) : (
-        <ul className="mt-8 space-y-3">
-          {claimsQuery.data.claims.map((c) => (
-            <ClaimRow
-              key={c.publicId}
-              claim={c}
-              explorerUrl={config?.explorerUrl ?? "https://explorer.solana.com"}
-              network={config?.network ?? "localnet"}
-              programId={config?.programId ?? ""}
-              onChanged={() => claimsQuery.refetch()}
-            />
-          ))}
-        </ul>
-      )}
-
-      <p className="mt-8 text-[11.5px] leading-relaxed text-ink-faint">
-        Bearer keys exist only in your browser (encrypted, if you opted in). Neither
-        the blockchain nor our servers store them, so a lost link cannot be
-        reconstructed here — only refunded after expiry (every link expires within the
-        protocol maximum). Clearing browser data removes locally recoverable links;
-        export a recovery file to keep them.
-      </p>
-    </div>
+    <PageContainer>
+      <PageHeader
+        title="Your Ghost Links"
+        description="Every link your wallet has created — watch claims land, reclaim expired funds, and export browser recovery data."
+      />
+      <DashboardController />
+    </PageContainer>
   );
 }
 
-function ClaimRow({
-  claim,
-  explorerUrl,
-  network,
-  programId,
-  onChanged,
-}: {
-  claim: WalletClaimDto;
-  explorerUrl: string;
-  network: string;
-  programId: string;
-  onChanged: () => void;
-}) {
+function DashboardController() {
   const { connection } = useConnection();
   const wallet = useWallet();
-  const [copied, setCopied] = useState<"link" | "none" | "missing">("none");
+  const { setVisible } = useWalletModal();
+  const router = useRouter();
+  const address = wallet.publicKey?.toBase58();
 
-  const expired = claim.expiresAt !== 0 && claim.expiresAt * 1000 < Date.now();
-  const refundable = claim.status === "created" && expired;
-  const symbol = claim.assetMint === NATIVE_SOL_SENTINEL ? "SOL" : "tokens";
+  const [tab, setTab] = useState<DashboardTab>("active");
+  const [refundTarget, setRefundTarget] = useState<GhostClaimDisplay | null>(null);
+  const [refundStage, setRefundStage] = useState<TransactionStage>("idle");
+  const [recoveryIds, setRecoveryIds] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const copyLink = async () => {
-    const secret = await vaultGet(claim.publicId);
-    if (!secret) {
-      setCopied("missing");
-      setTimeout(() => setCopied("none"), 2500);
-      return;
-    }
-    const url = `${window.location.origin}/claim/${claim.publicId}#${encodeSecret(secret)}`;
-    await navigator.clipboard.writeText(url);
-    setCopied("link");
-    setTimeout(() => setCopied("none"), 2000);
-  };
+  const claimsQuery = useQuery({
+    queryKey: ["wallet-claims", address],
+    queryFn: () => api.walletClaims(address!),
+    enabled: Boolean(address),
+  });
 
-  const refund = useMutation({
-    mutationFn: async () => {
-      if (!wallet.publicKey || !wallet.sendTransaction) throw new Error("wallet unavailable");
-      const pid = new PublicKey(programId);
-      const claimPda = new PublicKey(claim.publicId);
+  // Which claims have a locally recoverable (encrypted) bearer key.
+  useEffect(() => {
+    let active = true;
+    void vaultList()
+      .then((records) => {
+        if (active) setRecoveryIds(new Set(records.map((r) => r.publicId)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [claimsQuery.data]);
+
+  const flash = useCallback((msg: string) => {
+    setNotice(msg);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 3000);
+  }, []);
+
+  const claims: GhostClaimDisplay[] = useMemo(
+    () => (claimsQuery.data?.claims ?? []).map((c) => toDisplay(c, recoveryIds)),
+    [claimsQuery.data, recoveryIds],
+  );
+
+  const copyLink = useCallback(
+    async (claim: GhostClaimDisplay) => {
+      const secret = await vaultGet(claim.claimAddress);
+      if (!secret) {
+        flash("No local recovery copy of this link in this browser.");
+        return;
+      }
+      const url = `${window.location.origin}/claim/${claim.claimAddress}#${encodeSecret(secret)}`;
+      await navigator.clipboard.writeText(url);
+      flash("Claim link copied to clipboard.");
+    },
+    [flash],
+  );
+
+  const runRefund = useCallback(async () => {
+    if (!refundTarget || !wallet.publicKey || !wallet.sendTransaction) return;
+    try {
+      setRefundStage("preparing");
+      const pid = new PublicKey(programAddress());
+      const claimPda = new PublicKey(refundTarget.claimAddress);
       const info = await connection.getAccountInfo(claimPda);
       if (!info) throw new Error("claim account not found on chain (already settled?)");
       const account = decodeGhostClaim(info.data);
       const bearerPubkey = account.bearerPubkey;
 
       const tx = new Transaction();
-      if (claim.assetMint === NATIVE_SOL_SENTINEL) {
+      if (refundTarget.assetMint === undefined || refundTarget.assetMint === NATIVE_SOL_SENTINEL) {
         tx.add(refundSolInstruction({ programId: pid, bearerPubkey, creator: wallet.publicKey }));
       } else {
-        const mint = new PublicKey(claim.assetMint);
+        const mint = new PublicKey(refundTarget.assetMint);
         tx.add(
           refundSplInstruction({
             programId: pid,
@@ -160,113 +119,34 @@ function ClaimRow({
           }),
         );
       }
-      const { blockhash, lastValidBlockHeight } =
-        await connection.getLatestBlockhash("confirmed");
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
       tx.recentBlockhash = blockhash;
       tx.lastValidBlockHeight = lastValidBlockHeight;
       tx.feePayer = wallet.publicKey;
+      setRefundStage("awaiting-signature");
       const signature = await wallet.sendTransaction(tx, connection);
+      setRefundStage("confirming");
       const conf = await connection.confirmTransaction(
         { signature, blockhash, lastValidBlockHeight },
         "confirmed",
       );
       if (conf.value.err) throw new Error("refund transaction failed");
       await api
-        .confirm({ network, signature, publicId: claim.publicId, kind: "refund" })
+        .confirm({ network: protocolNetwork(), signature, publicId: refundTarget.claimAddress, kind: "refund" })
         .catch(() => null);
-      return signature;
-    },
-    onSuccess: onChanged,
-  });
+      setRefundStage("confirmed");
+      void claimsQuery.refetch();
+    } catch (error) {
+      setRefundStage("idle");
+      flash(normalizeTxError(error).message);
+    }
+  }, [refundTarget, wallet, connection, claimsQuery, flash]);
 
-  const statusBadge = {
-    created: expired ? ["Expired", "text-warn"] : ["Active", "text-accent"],
-    claimed: ["Claimed", "text-ink-dim"],
-    refunded: ["Refunded", "text-ink-dim"],
-    unknown: ["Settled", "text-ink-dim"],
-  }[claim.status] ?? ["Unknown", "text-ink-dim"];
-
-  return (
-    <li className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-3">
-          <span className="text-sm font-semibold">
-            {formatAmount(claim.amountRaw, claim.tokenDecimals, symbol)}
-          </span>
-          <span className={`text-[12px] font-medium ${statusBadge[1]}`}>{statusBadge[0]}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {claim.status === "created" ? (
-            <button
-              onClick={copyLink}
-              className="rounded-md border border-border-strong px-3 py-1.5 text-[12px] text-ink-dim hover:text-ink"
-            >
-              {copied === "link" ? "Copied" : copied === "missing" ? "No local copy" : "Copy link"}
-            </button>
-          ) : null}
-          {refundable ? (
-            <button
-              onClick={() => refund.mutate()}
-              disabled={refund.isPending}
-              className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-semibold text-bg disabled:opacity-40"
-            >
-              {refund.isPending ? "Refunding…" : "Refund"}
-            </button>
-          ) : null}
-        </div>
-      </div>
-      <div className="mt-3 grid gap-x-6 gap-y-1 text-[12px] text-ink-faint sm:grid-cols-2">
-        <span>Created {formatUnix(claim.createdAt)}</span>
-        <span>{relativeExpiry(claim.expiresAt)}</span>
-        <a
-          className="truncate font-mono underline decoration-border underline-offset-2 hover:text-ink-dim"
-          href={explorerTx(explorerUrl, network, claim.creationSignature)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          deposit {shortAddress(claim.creationSignature, 8)}
-        </a>
-        {claim.claimSignature ? (
-          <a
-            className="truncate font-mono underline decoration-border underline-offset-2 hover:text-ink-dim"
-            href={explorerTx(explorerUrl, network, claim.claimSignature)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            claim {shortAddress(claim.claimSignature, 8)}
-          </a>
-        ) : null}
-        {claim.refundSignature ? (
-          <a
-            className="truncate font-mono underline decoration-border underline-offset-2 hover:text-ink-dim"
-            href={explorerTx(explorerUrl, network, claim.refundSignature)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            refund {shortAddress(claim.refundSignature, 8)}
-          </a>
-        ) : null}
-      </div>
-      {refund.isError ? (
-        <p className="mt-2 text-[12px] text-danger">
-          {refund.error instanceof Error ? refund.error.message : "refund failed"}
-        </p>
-      ) : null}
-    </li>
-  );
-}
-
-function RecoveryControls({ onImported }: { onImported: () => void }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const doExport = async () => {
+  const exportRecovery = useCallback(async () => {
     const passphrase = window.prompt(
       "Choose a passphrase (min 8 characters) to encrypt the recovery file:",
     );
     if (!passphrase) return;
-    setBusy(true);
     try {
       const contents = await vaultExport(passphrase);
       const blob = new Blob([contents], { type: "application/json" });
@@ -275,57 +155,132 @@ function RecoveryControls({ onImported }: { onImported: () => void }) {
       a.download = `ghost-links-recovery-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
-      setMessage("Recovery file exported.");
+      flash("Recovery file exported.");
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "export failed");
-    } finally {
-      setBusy(false);
+      flash(e instanceof Error ? e.message : "Export failed.");
     }
-  };
+  }, [flash]);
 
-  const doImport = async (file: File) => {
-    const passphrase = window.prompt("Enter the recovery file passphrase:");
-    if (!passphrase) return;
-    setBusy(true);
-    try {
-      const n = await vaultImport(await file.text(), passphrase);
-      setMessage(`Imported ${n} link${n === 1 ? "" : "s"}.`);
-      onImported();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "import failed");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importRecovery = useCallback(
+    async (file: File) => {
+      const passphrase = window.prompt("Enter the recovery file passphrase:");
+      if (!passphrase) return;
+      try {
+        const n = await vaultImport(await file.text(), passphrase);
+        const records = await vaultList();
+        setRecoveryIds(new Set(records.map((r) => r.publicId)));
+        flash(`Imported ${n} link${n === 1 ? "" : "s"}.`);
+      } catch (e) {
+        flash(e instanceof Error ? e.message : "Import failed.");
+      }
+    },
+    [flash],
+  );
 
   return (
-    <div className="flex items-center gap-2">
-      <button
-        onClick={doExport}
-        disabled={busy}
-        className="rounded-md border border-border-strong px-3 py-1.5 text-[12px] text-ink-dim hover:text-ink disabled:opacity-40"
-      >
-        Export recovery file
-      </button>
-      <button
-        onClick={() => fileRef.current?.click()}
-        disabled={busy}
-        className="rounded-md border border-border-strong px-3 py-1.5 text-[12px] text-ink-dim hover:text-ink disabled:opacity-40"
-      >
-        Import recovery file
-      </button>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void doImport(f);
-          e.target.value = "";
+    <div className="flex flex-col gap-5">
+      {/* Recovery toolbar + public/private distinction */}
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs leading-relaxed text-text-muted">
+            <span className="text-text-secondary">Public on-chain claim records</span> are read
+            from the chain and the indexer.{" "}
+            <span className="text-text-secondary">Private recovery data</span> (the bearer key) is
+            encrypted in this browser only — neither the chain nor our servers can reconstruct a
+            lost link.
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={exportRecovery}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              Export recovery
+            </button>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+            >
+              <Upload className="size-3.5" aria-hidden="true" />
+              Import recovery
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importRecovery(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        </div>
+        {notice ? <p className="text-[11px] text-accent">{notice}</p> : null}
+      </div>
+
+      {claimsQuery.data?.degraded ? (
+        <InlineAlert tone="info" title="Claim index unavailable">
+          No database is configured, so link history cannot be listed. On-chain claims and refunds
+          still work.
+        </InlineAlert>
+      ) : null}
+
+      <DashboardView
+        walletStatus={wallet.connected ? "connected" : wallet.connecting ? "connecting" : "disconnected"}
+        walletAddress={address}
+        claims={claims}
+        tab={tab}
+        onChangeTab={setTab}
+        getExplorerHref={(c) => (c.transactionSignature ? explorerTxHref(c.transactionSignature) : undefined)}
+        onConnectWallet={() => setVisible(true)}
+        onView={(c) => router.push(`/claim/${c.claimAddress}`)}
+        onCopyLink={(c) => void copyLink(c)}
+        onRefund={(c) => {
+          setRefundStage("idle");
+          setRefundTarget(c);
+        }}
+        onExportRecovery={() => void exportRecovery()}
+        refundTarget={refundTarget}
+        refundStage={refundStage}
+        onConfirmRefund={() => void runRefund()}
+        onCloseRefund={() => {
+          setRefundTarget(null);
+          setRefundStage("idle");
         }}
       />
-      {message ? <span className="text-[11.5px] text-ink-faint">{message}</span> : null}
     </div>
   );
+}
+
+function toDisplay(c: WalletClaimDto, recoveryIds: Set<string>): GhostClaimDisplay {
+  const expired = c.expiresAt !== 0 && c.expiresAt * 1000 < Date.now();
+  const status =
+    c.status === "claimed"
+      ? "claimed"
+      : c.status === "refunded"
+        ? "refunded"
+        : c.status === "unknown"
+          ? "claimed"
+          : expired
+            ? "refundable"
+            : "active";
+  return {
+    id: c.publicId,
+    claimAddress: c.publicId,
+    creatorAddress: "",
+    assetMint: c.assetMint === NATIVE_SOL_SENTINEL ? undefined : c.assetMint,
+    symbol: c.assetMint === NATIVE_SOL_SENTINEL ? "SOL" : "tokens",
+    amountRaw: c.amountRaw,
+    amountFormatted: rawToUi(BigInt(c.amountRaw), c.tokenDecimals),
+    createdAt: new Date(c.createdAt * 1000).toISOString(),
+    expiresAt: new Date(c.expiresAt * 1000).toISOString(),
+    status,
+    transactionSignature: c.claimSignature ?? c.refundSignature ?? c.creationSignature,
+    recoveryAvailable: recoveryIds.has(c.publicId),
+  };
 }

@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
+import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import QRCode from "qrcode";
+import { ArrowLeft } from "lucide-react";
 import {
   EXPIRATION_OPTIONS,
   NATIVE_SOL_SENTINEL,
@@ -18,120 +17,264 @@ import {
 } from "@ghost-links/shared";
 import type { ClaimSecret } from "@ghost-links/shared";
 import { GhostLinksClient } from "@ghost-links/sdk";
-import { api } from "@/lib/client-api";
+import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { StepIndicator } from "@/components/ghost-links/step-indicator";
+import { TokenSelector } from "@/components/ghost-links/token-selector";
+import { AmountInput } from "@/components/ghost-links/amount-input";
+import { ExpirySelector } from "@/components/ghost-links/expiry-selector";
+import { PrivateNoteField } from "@/components/ghost-links/private-note-field";
+import { TransactionSummary } from "@/components/ghost-links/transaction-summary";
+import { TransactionProgress } from "@/components/ghost-links/transaction-progress";
+import { InlineAlert } from "@/components/ghost-links/inline-alert";
+import { CreateSuccessPanel } from "@/components/ghost-links/create-success-panel";
+import {
+  PrimaryActionButton,
+  type PrimaryActionState,
+} from "@/components/ghost-links/primary-action-button";
+import { api, type TokenInfoDto } from "@/lib/client-api";
+import { displayNetwork, explorerTxHref, programAddress } from "@/lib/ghost-links/app-config";
+import { expiryOptionDate } from "@/lib/ghost-links/formatting";
+import type { ExpiryOption, TokenOption, TransactionStage } from "@/lib/ghost-links/types";
+import {
+  NETWORK_FEE_LAMPORTS,
+  RENT_CLAIM_ACCOUNT_LAMPORTS,
+  RENT_ESCROW_ATA_LAMPORTS,
+  normalizeTxError,
+} from "@/lib/ghost-links/tx-errors";
 import { vaultStore } from "@/lib/vault";
-import { formatUnix } from "@/lib/format";
 
-const formSchema = z.object({
-  asset: z.string().min(1),
-  amount: z.string().regex(/^\d+(\.\d+)?$/, "Enter a positive number"),
-  expiration: z.enum(["1h", "24h", "7d", "30d"]),
-  memo: z.string().max(120).optional(),
-  saveLocally: z.boolean(),
-});
-type FormValues = z.infer<typeof formSchema>;
+const STEPS = ["Configure", "Review", "Share"];
+const NETWORK_FEE_SOL = rawToUi(NETWORK_FEE_LAMPORTS, 9);
 
-type Stage =
-  | { name: "form" }
-  | { name: "signing" }
-  | { name: "confirming"; signature: string }
-  | {
-      name: "success";
-      claimUrl: string;
-      publicId: string;
-      signature: string;
-      qrDataUrl: string;
-    }
-  | { name: "error"; message: string };
+type CreatedLink = {
+  claimUrl: string;
+  publicId: string;
+  signature: string;
+  qrPngHref: string;
+  amountFormatted: string;
+  symbol: string;
+  expiresAtLabel: string;
+};
 
 export default function CreatePage() {
+  return (
+    <PageContainer width="narrow">
+      <PageHeader
+        title="Create a Ghost Link"
+        description="Escrow SOL or a supported token behind a one-time claim link. The link expires automatically and unclaimed funds return to you."
+      />
+      <CreateFlow />
+    </PageContainer>
+  );
+}
+
+function CreateFlow() {
   const { connection } = useConnection();
   const wallet = useWallet();
   const { setVisible } = useWalletModal();
-  const [stage, setStage] = useState<Stage>({ name: "form" });
+
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [mint, setMint] = useState<string>(NATIVE_SOL_SENTINEL);
+  const [amount, setAmount] = useState("");
+  const [expiry, setExpiry] = useState<ExpiryOption>("24h");
+  const [note, setNote] = useState("");
+  const [saveLocally, setSaveLocally] = useState(true);
+  const [stage, setStage] = useState<TransactionStage>("idle");
+  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
+  const [errorAction, setErrorAction] = useState<PrimaryActionState | null>(null);
+  const [created, setCreated] = useState<CreatedLink | null>(null);
+  const [linkRevealed, setLinkRevealed] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
 
   const configQuery = useQuery({ queryKey: ["config"], queryFn: api.config });
   const tokensQuery = useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
-
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { asset: "SOL", amount: "", expiration: "24h", memo: "", saveLocally: true },
-  });
-  const values = form.watch();
-
   const config = configQuery.data;
-  const tokens = tokensQuery.data?.tokens ?? [];
-  const selectedToken = tokens.find((t) =>
-    values.asset === "SOL" ? t.mint === NATIVE_SOL_SENTINEL : t.mint === values.asset,
+  const apiTokens = useMemo(() => tokensQuery.data?.tokens ?? [], [tokensQuery.data]);
+
+  // Real balances for the connected wallet (SOL via getBalance, SPL via ATA).
+  const balancesQuery = useQuery({
+    queryKey: ["balances", wallet.publicKey?.toBase58(), apiTokens.map((t) => t.mint).join(",")],
+    enabled: Boolean(wallet.publicKey) && apiTokens.length > 0,
+    queryFn: async () => {
+      const owner = wallet.publicKey!;
+      const entries = await Promise.all(
+        apiTokens.map(async (t): Promise<[string, bigint]> => {
+          try {
+            if (t.mint === NATIVE_SOL_SENTINEL) {
+              return [t.mint, BigInt(await connection.getBalance(owner, "confirmed"))];
+            }
+            const ata = getAssociatedTokenAddressSync(new PublicKey(t.mint), owner);
+            const acct = await getAccount(connection, ata);
+            return [t.mint, acct.amount];
+          } catch {
+            return [t.mint, 0n];
+          }
+        }),
+      );
+      return Object.fromEntries(entries) as Record<string, bigint>;
+    },
+  });
+  const balances = balancesQuery.data;
+
+  const tokens: TokenOption[] = useMemo(
+    () =>
+      apiTokens.map((t: TokenInfoDto): TokenOption => {
+        const raw = balances?.[t.mint];
+        return {
+          mint: t.mint,
+          symbol: t.symbol,
+          name: t.name,
+          decimals: t.decimals,
+          enabled: t.enabled,
+          ...(raw !== undefined
+            ? { balanceRaw: raw.toString(), balanceFormatted: rawToUi(raw, t.decimals) }
+            : {}),
+        };
+      }),
+    [apiTokens, balances],
+  );
+  const selected = tokens.find((t) => t.mint === mint) ?? tokens[0];
+  const isSol = mint === NATIVE_SOL_SENTINEL;
+
+  // ── Amount validation — string/bigint only, never floating point ───────────
+  const parsed = useMemo(() => {
+    if (!selected || amount === "") return { raw: null as bigint | null, error: undefined as string | undefined };
+    let raw: bigint;
+    try {
+      raw = uiToRaw(amount, selected.decimals);
+    } catch {
+      return { raw: null, error: `Enter a valid ${selected.symbol} amount.` };
+    }
+    if (raw <= 0n) return { raw: null, error: "Enter an amount greater than zero." };
+    if (config && isSol) {
+      if (raw < BigInt(config.minSolLamports))
+        return { raw: null, error: `Minimum is ${rawToUi(BigInt(config.minSolLamports), 9)} SOL.` };
+      if (raw > BigInt(config.maxSolLamports))
+        return { raw: null, error: `Maximum is ${rawToUi(BigInt(config.maxSolLamports), 9)} SOL.` };
+    }
+    const bal = selected.balanceRaw !== undefined ? BigInt(selected.balanceRaw) : undefined;
+    if (bal !== undefined && raw > bal)
+      return { raw: null, error: `Amount exceeds your ${selected.symbol} balance.` };
+    return { raw, error: undefined };
+  }, [amount, selected, config, isSol]);
+
+  const feeRaw = useMemo(
+    () => (parsed.raw !== null && config ? protocolFee(parsed.raw, config.protocolFeeBps) : null),
+    [parsed.raw, config],
   );
 
-  const quote = useMemo(() => {
-    if (!config || !selectedToken || !values.amount || !/^\d+(\.\d+)?$/.test(values.amount)) {
-      return null;
-    }
+  const expiresAtDate = expiryOptionDate(expiry);
+  const expiresAtLabel = expiresAtDate.toLocaleString(undefined, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  const summary = useMemo(() => {
+    if (!selected || parsed.raw === null || feeRaw === null || !config) return null;
+    const dec = selected.decimals;
+    const rentLamports = isSol
+      ? RENT_CLAIM_ACCOUNT_LAMPORTS
+      : RENT_CLAIM_ACCOUNT_LAMPORTS + RENT_ESCROW_ATA_LAMPORTS;
+    // For SOL, everything is denominated in SOL and sums cleanly. For SPL the
+    // asset debit (amount+fee) is in the token; rent + network fee are in SOL.
+    const totalDebit = isSol
+      ? `${rawToUi(parsed.raw + feeRaw + rentLamports + NETWORK_FEE_LAMPORTS, 9)} SOL`
+      : `${rawToUi(parsed.raw + feeRaw, dec)} ${selected.symbol} + ~${rawToUi(rentLamports + NETWORK_FEE_LAMPORTS, 9)} SOL`;
+    return {
+      recipientReceives: rawToUi(parsed.raw, dec),
+      symbol: selected.symbol,
+      protocolFee: `${rawToUi(feeRaw, dec)} ${selected.symbol}`,
+      networkFee: `~${NETWORK_FEE_SOL} SOL`,
+      accountRent: `~${rawToUi(rentLamports, 9)} SOL`,
+      totalDebit,
+      expiresAtLabel: `Expires ${expiresAtLabel}`,
+      refundAddress: wallet.publicKey?.toBase58() ?? "your wallet",
+      network: displayNetwork(),
+      programAddress: programAddress(),
+    };
+  }, [selected, parsed.raw, feeRaw, config, isSol, expiresAtLabel, wallet.publicKey]);
+
+  // ── Primary action state on the configure step ─────────────────────────────
+  const configureState: PrimaryActionState = !wallet.connected
+    ? "connect-wallet"
+    : parsed.raw === null
+      ? "enter-amount"
+      : "review-transfer";
+
+  const busy =
+    stage === "preparing" ||
+    stage === "awaiting-signature" ||
+    stage === "submitted" ||
+    stage === "confirming";
+
+  const reviewState: PrimaryActionState =
+    stage === "preparing"
+      ? "preparing"
+      : stage === "awaiting-signature"
+        ? "awaiting-signature"
+        : stage === "submitted"
+          ? "submitted"
+          : stage === "confirming"
+            ? "confirming"
+            : stage === "confirmed"
+              ? "confirmed"
+              : errorAction ?? "review-transfer";
+
+  const runCreate = useCallback(async () => {
+    if (!wallet.publicKey || !wallet.sendTransaction) return;
+    if (!config || !selected || parsed.raw === null) return;
+    setErrorMessage(undefined);
+    setErrorAction(null);
     try {
-      const raw = uiToRaw(values.amount, selectedToken.decimals);
-      if (raw <= 0n) return null;
-      const fee = protocolFee(raw, config.protocolFeeBps);
-      return { raw, fee, total: raw + fee };
-    } catch {
-      return null;
-    }
-  }, [config, selectedToken, values.amount]);
-
-  const create = useMutation({
-    mutationFn: async (v: FormValues) => {
-      if (!wallet.publicKey || !wallet.sendTransaction) throw new Error("connect a wallet first");
-      if (!config || !selectedToken || !quote) throw new Error("form is incomplete");
-
+      setStage("preparing");
       const client = new GhostLinksClient({
         connection,
         programId: new PublicKey(config.programId),
         network: config.network,
         appOrigin: window.location.origin,
       });
-
-      const option = EXPIRATION_OPTIONS.find((o) => o.id === v.expiration)!;
+      const option = EXPIRATION_OPTIONS.find((o) => o.id === expiry)!;
       const expiresAt = BigInt(Math.floor(Date.now() / 1000) + option.seconds);
 
-      setStage({ name: "signing" });
-      const prepared =
-        v.asset === "SOL"
-          ? await client.createSolClaim({
-              amountLamports: quote.raw,
-              expiresAt,
-              creator: wallet.publicKey,
-            })
-          : await client.createSplClaim({
-              mint: new PublicKey(v.asset),
-              amountRaw: quote.raw,
-              expiresAt,
-              creator: wallet.publicKey,
-            });
+      const prepared = isSol
+        ? await client.createSolClaim({
+            amountLamports: parsed.raw,
+            expiresAt,
+            creator: wallet.publicKey,
+          })
+        : await client.createSplClaim({
+            mint: new PublicKey(mint),
+            amountRaw: parsed.raw,
+            expiresAt,
+            creator: wallet.publicKey,
+          });
 
-      // Server-side quote for parity (public bearer key only — never the seed).
+      // Advisory server quote (public bearer key only — never the seed).
       await api
         .prepare({
           network: config.network,
-          asset: v.asset,
-          amountRaw: quote.raw.toString(),
-          expiration: v.expiration,
+          asset: isSol ? "SOL" : mint,
+          amountRaw: parsed.raw.toString(),
+          expiration: expiry,
           creator: wallet.publicKey.toBase58(),
           bearerPubkey: prepared.bearerPubkey.toBase58(),
         })
-        .catch(() => null); // advisory only
+        .catch(() => null);
 
+      setStage("awaiting-signature");
       const signature = await wallet.sendTransaction(prepared.transaction, connection);
-      setStage({ name: "confirming", signature });
+      setStage("submitted");
+
       const latest = await connection.getLatestBlockhash("confirmed");
-      const conf = await connection.confirmTransaction(
-        { signature, ...latest },
-        "confirmed",
-      );
+      setStage("confirming");
+      const conf = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
       if (conf.value.err) throw new Error("transaction failed on-chain");
 
-      // A wallet signature alone is not success: verify the account exists.
+      // A wallet signature alone is not success — verify the account exists.
       const onChain = await client.getClaim(prepared.claimPda);
       if (!onChain) throw new Error("claim account was not created; funds were not moved");
 
@@ -141,291 +284,239 @@ export default function CreatePage() {
           publicId: prepared.publicClaimId,
           bearerPubkey: prepared.bearerPubkey.toBase58(),
           creator: wallet.publicKey.toBase58(),
-          assetMint: v.asset === "SOL" ? NATIVE_SOL_SENTINEL : v.asset,
-          amountRaw: quote.raw.toString(),
+          assetMint: isSol ? NATIVE_SOL_SENTINEL : mint,
+          amountRaw: parsed.raw.toString(),
           expiresAt: Number(expiresAt),
           creationSignature: signature,
         })
-        .catch(() => null); // indexer will backfill if this fails
+        .catch(() => null);
 
-      if (v.saveLocally) {
+      if (saveLocally) {
         await vaultStore(
           {
             publicId: prepared.publicClaimId,
             createdAt: Date.now(),
             network: config.network,
-            memo: v.memo || undefined,
+            memo: note || undefined,
           },
           prepared.secret as ClaimSecret,
         );
       }
 
-      const qrDataUrl = await QRCode.toDataURL(prepared.claimUrl!, {
+      const qrPngHref = await QRCode.toDataURL(prepared.claimUrl!, {
         margin: 1,
-        width: 220,
-        color: { dark: "#0c0e11", light: "#e8eaed" },
+        width: 240,
+        color: { dark: "#0b0d0c", light: "#ffffff" },
       });
-      return { claimUrl: prepared.claimUrl!, publicId: prepared.publicClaimId, signature, qrDataUrl };
-    },
-    onSuccess: (r) => setStage({ name: "success", ...r }),
-    onError: (e) => setStage({ name: "error", message: e instanceof Error ? e.message : "failed" }),
-  });
 
-  if (stage.name === "success") {
-    return (
-      <SuccessView
-        {...stage}
-        acknowledged={acknowledged}
-        setAcknowledged={setAcknowledged}
-        onReset={() => {
-          setAcknowledged(false);
-          form.reset();
-          setStage({ name: "form" });
-        }}
-      />
+      setCreated({
+        claimUrl: prepared.claimUrl!,
+        publicId: prepared.publicClaimId,
+        signature,
+        qrPngHref,
+        amountFormatted: rawToUi(parsed.raw, selected.decimals),
+        symbol: selected.symbol,
+        expiresAtLabel,
+      });
+      setStage("confirmed");
+      setStep(2);
+    } catch (error) {
+      const normalized = normalizeTxError(error);
+      setErrorAction(normalized.action);
+      setErrorMessage(normalized.message);
+      setStage("failed");
+    }
+  }, [
+    wallet,
+    config,
+    selected,
+    parsed.raw,
+    connection,
+    expiry,
+    isSol,
+    mint,
+    saveLocally,
+    note,
+    expiresAtLabel,
+  ]);
+
+  const handleCopy = useCallback(async () => {
+    if (!created) return;
+    await navigator.clipboard.writeText(created.claimUrl);
+    setLinkCopied(true);
+    setTimeout(() => setLinkCopied(false), 1800);
+  }, [created]);
+
+  const exportRecovery = useCallback(async () => {
+    const { vaultExport } = await import("@/lib/vault");
+    const passphrase = window.prompt(
+      "Choose a passphrase (min 8 characters) to encrypt the recovery file:",
     );
-  }
+    if (!passphrase) return;
+    try {
+      const contents = await vaultExport(passphrase);
+      const blob = new Blob([contents], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ghost-links-recovery-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Export failed");
+    }
+  }, []);
 
-  return (
-    <div className="mx-auto max-w-lg px-4 py-12">
-      <h1 className="text-xl font-semibold tracking-tight">Create a Ghost Link</h1>
-      <p className="mt-1.5 text-[13px] text-ink-dim">
-        Funds go into a non-custodial on-chain escrow. Anyone holding the resulting link
-        can claim them.
-      </p>
+  const resetFlow = useCallback(() => {
+    setStep(0);
+    setStage("idle");
+    setAmount("");
+    setNote("");
+    setCreated(null);
+    setLinkRevealed(false);
+    setLinkCopied(false);
+    setAcknowledged(false);
+    setErrorMessage(undefined);
+    setErrorAction(null);
+  }, []);
 
-      <form
-        className="mt-8 space-y-5"
-        onSubmit={form.handleSubmit((v) => create.mutate(v))}
-      >
-        <Field label="Asset">
-          <select
-            {...form.register("asset")}
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent-dim"
-          >
-            {tokens.map((t) => (
-              <option key={t.mint} value={t.mint === NATIVE_SOL_SENTINEL ? "SOL" : t.mint}>
-                {t.symbol}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Amount" error={form.formState.errors.amount?.message}>
-          <input
-            {...form.register("amount")}
-            inputMode="decimal"
-            placeholder={values.asset === "SOL" ? "0.5" : "25"}
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-sm outline-none focus:border-accent-dim"
-          />
-          {config && values.asset === "SOL" ? (
-            <p className="mt-1 text-[11.5px] text-ink-faint">
-              Min {rawToUi(BigInt(config.minSolLamports), 9)} SOL · Max{" "}
-              {rawToUi(BigInt(config.maxSolLamports), 9)} SOL
-            </p>
-          ) : null}
-        </Field>
-
-        <Field label="Expiration">
-          <div className="grid grid-cols-4 gap-1.5">
-            {EXPIRATION_OPTIONS.map((o) => (
-              <label
-                key={o.id}
-                className={`cursor-pointer rounded-lg border px-2 py-2 text-center text-[12px] transition-colors ${
-                  values.expiration === o.id
-                    ? "border-accent-dim bg-surface-2 text-ink"
-                    : "border-border bg-surface text-ink-dim hover:text-ink"
-                }`}
-              >
-                <input type="radio" value={o.id} {...form.register("expiration")} className="sr-only" />
-                {o.label}
-              </label>
-            ))}
-          </div>
-        </Field>
-
-        <Field label="Private memo (optional)">
-          <input
-            {...form.register("memo")}
-            maxLength={120}
-            placeholder="Stored only in your browser — never uploaded"
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:border-accent-dim"
-          />
-        </Field>
-
-        <label className="flex items-start gap-2.5 text-[13px] text-ink-dim">
-          <input type="checkbox" {...form.register("saveLocally")} className="mt-0.5 accent-[#34d3a6]" />
-          Keep an encrypted copy of this link in this browser so the dashboard can
-          re-show it. Clearing browser data will remove it.
-        </label>
-
-        {quote && selectedToken && config ? (
-          <div className="rounded-xl border border-border bg-surface p-4 text-[13px]">
-            <Row k="Deposit (recipient receives)" v={`${rawToUi(quote.raw, selectedToken.decimals)} ${selectedToken.symbol}`} />
-            <Row
-              k={`Protocol fee (${(config.protocolFeeBps / 100).toFixed(2)}%)`}
-              v={`${rawToUi(quote.fee, selectedToken.decimals)} ${selectedToken.symbol}`}
-            />
-            <Row k="Network fee" v="≈ 0.000005 SOL + one-time rent ≈ 0.0021 SOL" />
-            <Row k="Total debit" v={`${rawToUi(quote.total, selectedToken.decimals)} ${selectedToken.symbol}`} />
-            <Row
-              k="Expires"
-              v={formatUnix(
-                Math.floor(Date.now() / 1000) +
-                  (EXPIRATION_OPTIONS.find((o) => o.id === values.expiration)?.seconds ?? 0),
-              )}
-            />
-            <Row k="Refund policy" v="Creator only, after expiry" />
-            <Row k="Revocability" v="Cannot be cancelled before expiry" />
-            <Row k="Network" v={config.network} />
-            <Row k="Program" v={<span className="font-mono text-[11.5px]">{config.programId}</span>} />
-          </div>
-        ) : null}
-
-        {stage.name === "error" ? (
-          <p className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-[12.5px] text-danger">
-            {stage.message}
-          </p>
-        ) : null}
-
-        {wallet.connected ? (
-          <button
-            type="submit"
-            disabled={!quote || create.isPending}
-            className="w-full rounded-lg bg-accent py-3 text-[13.5px] font-semibold text-bg transition-opacity hover:opacity-90 disabled:opacity-40"
-          >
-            {stage.name === "signing"
-              ? "Waiting for wallet…"
-              : stage.name === "confirming"
-                ? "Confirming on-chain…"
-                : "Review in wallet & deposit"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setVisible(true)}
-            className="w-full rounded-lg border border-border-strong py-3 text-[13.5px] font-semibold text-ink hover:border-accent-dim"
-          >
-            Connect a wallet to continue
-          </button>
-        )}
-      </form>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[12.5px] font-medium text-ink-dim">{label}</label>
-      {children}
-      {error ? <p className="mt-1 text-[12px] text-danger">{error}</p> : null}
-    </div>
-  );
-}
-
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
-      <span className="text-ink-faint">{k}</span>
-      <span className="text-right text-ink-dim">{v}</span>
-    </div>
-  );
-}
-
-function SuccessView({
-  claimUrl,
-  publicId,
-  signature,
-  qrDataUrl,
-  acknowledged,
-  setAcknowledged,
-  onReset,
-}: {
-  claimUrl: string;
-  publicId: string;
-  signature: string;
-  qrDataUrl: string;
-  acknowledged: boolean;
-  setAcknowledged: (v: boolean) => void;
-  onReset: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="mx-auto max-w-lg px-4 py-12">
-      <h1 className="text-xl font-semibold tracking-tight">Ghost Link created</h1>
-      <p className="mt-1.5 text-[13px] text-ink-dim">
-        Deposit confirmed on-chain. Share this link with the recipient — anyone who has
-        it can claim the funds.
-      </p>
-
-      <div className="mt-6 space-y-4">
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <p className="mb-2 text-[12px] font-medium text-ink-faint">Claim link</p>
-          <p className="break-all rounded-lg bg-surface-2 p-3 font-mono text-[12px] leading-relaxed">
-            {claimUrl}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              onClick={async () => {
-                await navigator.clipboard.writeText(claimUrl);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-              className="rounded-lg bg-accent px-4 py-2 text-[12.5px] font-semibold text-bg"
-            >
-              {copied ? "Copied" : "Copy link"}
-            </button>
-            <a
-              href={qrDataUrl}
-              download={`ghost-link-${publicId.slice(0, 8)}.png`}
-              className="rounded-lg border border-border-strong px-4 py-2 text-[12.5px] font-medium text-ink-dim hover:text-ink"
-            >
-              Download QR card
-            </a>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-4 rounded-xl border border-border bg-surface p-4">
-          {/* QR contains the full link incl. secret — treat like cash */}
-          <img src={qrDataUrl} alt="Claim link QR code" className="size-[110px] rounded-md" />
-          <p className="text-[12.5px] leading-relaxed text-ink-dim">
-            The QR encodes the complete link, including the secret. Anyone who scans or
-            screenshots it can claim the funds. Treat it like cash.
-          </p>
-        </div>
-
-        <p className="text-[12px] text-ink-faint">
-          Deposit transaction: <span className="select-all font-mono">{signature}</span>
-        </p>
-
-        <label className="flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn/5 p-4 text-[12.5px] leading-relaxed text-ink-dim">
+  // ── Success step ───────────────────────────────────────────────────────────
+  if (step === 2 && created) {
+    return (
+      <div className="flex flex-col gap-4">
+        <StepIndicator steps={STEPS} current={2} />
+        <CreateSuccessPanel
+          amountFormatted={created.amountFormatted}
+          symbol={created.symbol}
+          expiresAtLabel={created.expiresAtLabel}
+          transactionSignature={created.signature}
+          explorerHref={explorerTxHref(created.signature)}
+          qrValue={created.claimUrl}
+          qrDownloadHref={created.qrPngHref}
+          claimLink={{
+            maskedLink: maskClaimUrl(created.claimUrl),
+            revealedLink: created.claimUrl,
+            isRevealed: linkRevealed,
+            isCopied: linkCopied,
+            onReveal: () => setLinkRevealed(true),
+            onHide: () => setLinkRevealed(false),
+            onCopy: handleCopy,
+          }}
+          onExportRecovery={exportRecovery}
+        />
+        <label className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/5 p-3 text-[12px] leading-relaxed text-text-secondary">
           <input
             type="checkbox"
             checked={acknowledged}
             onChange={(e) => setAcknowledged(e.target.checked)}
-            className="mt-0.5 accent-[#d9a441]"
+            className="mt-0.5 size-3.5 accent-[var(--accent)]"
           />
-          I understand that if this link is lost and I have no recovery copy, the funds
-          are locked until the link expires, after which I can refund them from the dashboard.
+          I understand that if this link is lost and I have no recovery copy, the funds are
+          locked until it expires, after which I can refund them from the dashboard.
         </label>
-
         <button
-          onClick={onReset}
+          type="button"
+          onClick={resetFlow}
           disabled={!acknowledged}
-          className="w-full rounded-lg border border-border-strong py-3 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent-dim disabled:opacity-40"
+          className="self-center rounded-md px-3 py-1.5 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Done — create another
+          Create another Ghost Link
         </button>
       </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <StepIndicator steps={STEPS} current={step} />
+
+      {step === 0 ? (
+        <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
+          {!wallet.connected ? (
+            <InlineAlert tone="info" title="Wallet not connected">
+              Connect a Solana wallet to fund a Ghost Link. You can configure the transfer first.
+            </InlineAlert>
+          ) : null}
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-text-secondary">Asset</span>
+            <TokenSelector tokens={tokens} selectedMint={mint} onSelectToken={setMint} />
+          </div>
+
+          <AmountInput
+            value={amount}
+            onChange={setAmount}
+            symbol={selected?.symbol ?? ""}
+            balanceFormatted={wallet.connected ? selected?.balanceFormatted : undefined}
+            onMax={
+              wallet.connected && selected?.balanceFormatted
+                ? () => setAmount(selected.balanceFormatted ?? "")
+                : undefined
+            }
+            error={parsed.error}
+          />
+
+          <ExpirySelector value={expiry} onChangeExpiry={setExpiry} />
+
+          <PrivateNoteField value={note} onChange={setNote} />
+
+          <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-text-muted">
+            <input
+              type="checkbox"
+              checked={saveLocally}
+              onChange={(e) => setSaveLocally(e.target.checked)}
+              className="mt-0.5 size-3.5 accent-[var(--accent)]"
+            />
+            Keep an encrypted recovery copy of this link in this browser so the dashboard can
+            re-show it. Clearing browser data removes it.
+          </label>
+
+          <PrimaryActionButton
+            state={configureState}
+            onClick={
+              configureState === "connect-wallet"
+                ? () => setVisible(true)
+                : configureState === "review-transfer"
+                  ? () => setStep(1)
+                  : undefined
+            }
+          />
+        </div>
+      ) : null}
+
+      {step === 1 && summary ? (
+        <div className="flex flex-col gap-4">
+          <TransactionSummary data={summary} />
+
+          <TransactionProgress stage={stage} errorMessage={stage === "failed" ? errorMessage : undefined} />
+
+          <PrimaryActionButton
+            state={reviewState}
+            onClick={stage === "idle" || stage === "failed" ? () => void runCreate() : undefined}
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              setStage("idle");
+              setErrorAction(null);
+              setErrorMessage(undefined);
+              setStep(0);
+            }}
+            disabled={busy}
+            className="inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1.5 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Back to configure
+          </button>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+/** Public claim id kept visible; the fragment (bearer seed) masked. */
+function maskClaimUrl(url: string): string {
+  const [base, fragment] = url.split("#");
+  if (!fragment) return url;
+  return `${base}#${"•".repeat(12)}`;
 }

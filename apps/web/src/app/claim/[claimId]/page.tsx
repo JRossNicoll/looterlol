@@ -1,7 +1,7 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey, Transaction } from "@solana/web3.js";
@@ -9,52 +9,76 @@ import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { decodeSecret } from "@ghost-links/shared";
+import { decodeSecret, rawToUi } from "@ghost-links/shared";
 import type { ClaimSecret } from "@ghost-links/shared";
 import {
   GhostLinksClient,
+  buildClaimMessage,
   claimSplInstruction,
   deriveBearerPubkey,
   deriveClaimPda,
   ed25519VerifyInstruction,
-  buildClaimMessage,
   signClaimMessage,
 } from "@ghost-links/sdk";
+import { PageContainer } from "@/components/ghost-links/page-container";
+import { ClaimPanel, type ClaimDestinationMode } from "@/components/ghost-links/claim-panel";
 import { api, type ClaimStatusDto } from "@/lib/client-api";
-import { explorerTx, formatAmount, formatUnix, relativeExpiry, shortAddress } from "@/lib/format";
+import { displayNetwork, explorerTxHref } from "@/lib/ghost-links/app-config";
+import type {
+  ClaimPageState,
+  GhostClaimDisplay,
+  TransactionStage,
+} from "@/lib/ghost-links/types";
+import { normalizeTxError } from "@/lib/ghost-links/tx-errors";
 
 /**
  * The claim page.
  *
- * SECRET HANDLING: the fragment (the bearer private seed) is read once on
- * mount, decoded into memory, and immediately removed from the address bar
- * and browser history via history.replaceState. Refreshing afterwards loses
- * the seed from this tab — the visitor must reopen the original link. The
- * seed never enters any transaction or request: claiming publishes only an
- * Ed25519 SIGNATURE over a message that pins this claim and the chosen
- * recipient, so observers (including RPCs) cannot redirect the claim.
+ * SECURITY: the bearer seed lives in the URL fragment. It is read once on
+ * mount, decoded into local component state, and immediately removed from the
+ * address bar and this tab's history via history.replaceState. It is NEVER
+ * passed to the presentational ClaimPanel (which receives only display state),
+ * never server-rendered, never sent to any API, never logged. Claiming uses it
+ * locally to produce a recipient-bound Ed25519 signature; only the signature —
+ * not the seed — enters the transaction.
  */
 export default function ClaimPage({ params }: { params: Promise<{ claimId: string }> }) {
   const { claimId } = use(params);
+  return (
+    <PageContainer width="narrow">
+      <ClaimController claimId={claimId} />
+    </PageContainer>
+  );
+}
+
+function ClaimController({ claimId }: { claimId: string }) {
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const { setVisible } = useWalletModal();
+
   const [secret, setSecret] = useState<ClaimSecret | null>(null);
-  const [fragmentState, setFragmentState] = useState<"pending" | "present" | "missing" | "malformed">(
+  const [fragment, setFragment] = useState<"pending" | "present" | "missing" | "malformed">(
     "pending",
   );
+  const [destinationMode, setDestinationMode] = useState<ClaimDestinationMode>("connected");
+  const [manualAddress, setManualAddress] = useState("");
+  const [stage, setStage] = useState<TransactionStage>("idle");
+  const [claimSig, setClaimSig] = useState<string | null>(null);
+  const [claimErr, setClaimErr] = useState<string | undefined>(undefined);
 
+  // Read the fragment once, then strip it from history (see security note).
   useEffect(() => {
     const raw = window.location.hash.replace(/^#/, "");
     if (!raw) {
-      setFragmentState("missing");
+      setFragment("missing");
       return;
     }
     try {
-      const decoded = decodeSecret(raw);
-      setSecret(decoded);
-      setFragmentState("present");
+      setSecret(decodeSecret(raw));
+      setFragment("present");
     } catch {
-      setFragmentState("malformed");
+      setFragment("malformed");
     } finally {
-      // Strip the secret from the URL bar and this tab's history entry.
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
@@ -64,60 +88,21 @@ export default function ClaimPage({ params }: { params: Promise<{ claimId: strin
     queryFn: () => api.claim(claimId),
     retry: 1,
   });
-
-  return (
-    <div className="mx-auto max-w-lg px-4 py-12">
-      <h1 className="text-xl font-semibold tracking-tight">Claim funds</h1>
-      {statusQuery.isLoading ? (
-        <p className="mt-6 text-[13px] text-ink-dim">Loading escrow status…</p>
-      ) : statusQuery.isError || !statusQuery.data ? (
-        <Notice tone="danger">
-          This claim could not be found. The link may be malformed, or the escrow may be
-          on a different network.
-        </Notice>
-      ) : (
-        <ClaimBody
-          claimId={claimId}
-          status={statusQuery.data}
-          secret={secret}
-          fragmentState={fragmentState}
-          refetch={() => statusQuery.refetch()}
-        />
-      )}
-    </div>
-  );
-}
-
-function ClaimBody({
-  claimId,
-  status,
-  secret,
-  fragmentState,
-  refetch,
-}: {
-  claimId: string;
-  status: ClaimStatusDto;
-  secret: ClaimSecret | null;
-  fragmentState: "pending" | "present" | "missing" | "malformed";
-  refetch: () => void;
-}) {
-  const { connection } = useConnection();
-  const wallet = useWallet();
-  const { setVisible } = useWalletModal();
   const configQuery = useQuery({ queryKey: ["config"], queryFn: api.config });
+  const status = statusQuery.data;
   const config = configQuery.data;
 
-  const [pastedAddress, setPastedAddress] = useState("");
-  const [result, setResult] = useState<{ signature: string } | null>(null);
+  const expired = useMemo(
+    () => Boolean(status && status.expiresAt !== 0 && status.expiresAt * 1000 < Date.now()),
+    [status],
+  );
 
-  const expired = status.expiresAt !== 0 && status.expiresAt * 1000 < Date.now();
-
-  // Local integrity check: does this seed actually belong to this claim id?
+  // Local integrity check — does the seed belong to this claim id? No oracle
+  // beyond pass/fail; identical to the working implementation.
   const secretMatches = useMemo(() => {
     if (!secret || !config) return null;
     try {
-      const bearer = deriveBearerPubkey(secret);
-      const [pda] = deriveClaimPda(bearer, new PublicKey(config.programId));
+      const [pda] = deriveClaimPda(deriveBearerPubkey(secret), new PublicKey(config.programId));
       return pda.toBase58() === claimId;
     } catch {
       return false;
@@ -125,24 +110,45 @@ function ClaimBody({
   }, [secret, config, claimId]);
 
   const destination = useMemo(() => {
-    if (wallet.publicKey) return wallet.publicKey;
-    if (!pastedAddress) return null;
+    if (destinationMode === "connected") return wallet.publicKey ?? null;
+    if (!manualAddress.trim()) return null;
     try {
-      return new PublicKey(pastedAddress.trim());
+      return new PublicKey(manualAddress.trim());
     } catch {
       return null;
     }
-  }, [wallet.publicKey, pastedAddress]);
+  }, [destinationMode, wallet.publicKey, manualAddress]);
 
-  const claim = useMutation({
-    mutationFn: async () => {
-      if (!secret || !config || !destination) throw new Error("not ready");
+  const manualAddressError =
+    destinationMode === "manual" && manualAddress.trim().length > 0 && destination === null
+      ? "This does not look like a valid Solana address."
+      : undefined;
+
+  // Map the real status + local checks to the v0 ClaimPageState.
+  const pageState: ClaimPageState = useMemo(() => {
+    if (statusQuery.isLoading || fragment === "pending") return "loading";
+    if (statusQuery.isError || !status) return "invalid";
+    if (status.status === "claimed") return "already-claimed";
+    if (status.status === "refunded") return "refunded";
+    if (status.status === "unknown") return "already-claimed";
+    if (expired) return "expired";
+    if (fragment === "missing" || fragment === "malformed") return "missing-fragment";
+    if (secretMatches === false) return "invalid";
+    return "valid";
+  }, [statusQuery.isLoading, statusQuery.isError, status, fragment, expired, secretMatches]);
+
+  const claim: GhostClaimDisplay | null = useMemo(() => {
+    if (!status) return null;
+    return statusToDisplay(status);
+  }, [status]);
+
+  const runClaim = useCallback(async () => {
+    if (!secret || !config || !status || !destination) return;
+    setClaimErr(undefined);
+    try {
+      setStage("preparing");
       const programId = new PublicKey(config.programId);
-      const client = new GhostLinksClient({
-        connection,
-        programId,
-        network: config.network,
-      });
+      const client = new GhostLinksClient({ connection, programId, network: config.network });
 
       let tx: Transaction;
       if (status.isNativeSol) {
@@ -152,11 +158,9 @@ function ClaimBody({
           feePayer: wallet.publicKey ?? undefined,
         });
       } else {
-        if (!wallet.publicKey) {
-          throw new Error("token claims require a connected wallet in this version");
-        }
-        const mint = new PublicKey(status.assetMint);
-        const ata = getAssociatedTokenAddressSync(mint, destination, true);
+        if (!wallet.publicKey) throw new Error("token claims require a connected wallet");
+        const mintPk = new PublicKey(status.assetMint);
+        const ata = getAssociatedTokenAddressSync(mintPk, destination, true);
         const bearer = deriveBearerPubkey(secret);
         const [claimPda] = deriveClaimPda(bearer, programId);
         const [onChain, chainConfig] = await Promise.all([
@@ -164,7 +168,6 @@ function ClaimBody({
           client.getConfig(),
         ]);
         if (!onChain) throw new Error("claim is no longer live on chain");
-        // The signed message binds the OWNER of the destination token account.
         const message = buildClaimMessage({
           genesisHash: chainConfig.genesisHash,
           programId,
@@ -175,45 +178,41 @@ function ClaimBody({
         });
         const signature = signClaimMessage(secret, message);
         tx = new Transaction().add(
-          createAssociatedTokenAccountIdempotentInstruction(
-            wallet.publicKey,
-            ata,
-            destination,
-            mint,
-          ),
+          createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, ata, destination, mintPk),
           ed25519VerifyInstruction({ bearerPubkey: bearer, message, signature }),
           claimSplInstruction({
             programId,
             bearerPubkey: bearer,
-            mint,
+            mint: mintPk,
             recipientTokenAccount: ata,
             creator: onChain.creator,
           }),
         );
       }
 
-      const { blockhash, lastValidBlockHeight } =
-        await connection.getLatestBlockhash("confirmed");
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
       tx.recentBlockhash = blockhash;
       tx.lastValidBlockHeight = lastValidBlockHeight;
 
       let signature: string;
       if (wallet.publicKey && wallet.sendTransaction) {
         tx.feePayer = wallet.publicKey;
+        setStage("awaiting-signature");
         signature = await wallet.sendTransaction(tx, connection);
       } else if (config.sponsoredClaimsEnabled && config.relayerPubkey && status.isNativeSol) {
-        // Walletless claim: the relayer pays the network fee only. The
-        // transaction carries a signature, never the bearer seed.
+        // Walletless claim: the relayer pays the network fee. The transaction
+        // carries only the bearer signature, never the seed.
         tx.feePayer = new PublicKey(config.relayerPubkey);
+        setStage("submitted");
         const serialized = tx
           .serialize({ requireAllSignatures: false, verifySignatures: false })
           .toString("base64");
-        const res = await api.sponsor({ publicId: claimId, transaction: serialized });
-        signature = res.signature;
+        signature = (await api.sponsor({ publicId: claimId, transaction: serialized })).signature;
       } else {
         throw new Error("connect a wallet to pay the network fee for this claim");
       }
 
+      setStage("confirming");
       const conf = await connection.confirmTransaction(
         { signature, blockhash, lastValidBlockHeight },
         "confirmed",
@@ -222,179 +221,96 @@ function ClaimBody({
       await api
         .confirm({ network: config.network, signature, publicId: claimId, kind: "claim" })
         .catch(() => null);
-      return { signature };
-    },
-    onSuccess: (r) => {
-      setResult(r);
-      refetch();
-    },
-  });
+      setClaimSig(signature);
+      setStage("confirmed");
+      void statusQuery.refetch();
+    } catch (error) {
+      setClaimErr(normalizeTxError(error).message);
+      setStage("failed");
+    }
+  }, [secret, config, status, destination, connection, wallet, claimId, statusQuery]);
 
-  // ── Terminal states ──────────────────────────────────────────────────────
-  if (result && config) {
+  if (!claim) {
     return (
-      <div className="mt-6 space-y-4">
-        <Notice tone="success">
-          Funds claimed successfully to{" "}
-          <span className="font-mono">{shortAddress(destination?.toBase58() ?? "")}</span>.
-        </Notice>
-        <a
-          href={explorerTx(config.explorerUrl, config.network, result.signature)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block rounded-lg border border-border-strong px-4 py-2 text-[12.5px] font-medium text-ink-dim hover:text-ink"
-        >
-          View transaction in explorer ↗
-        </a>
-      </div>
-    );
-  }
-  if (status.status === "claimed") {
-    return <Notice tone="info">This Ghost Link has already been claimed.</Notice>;
-  }
-  if (status.status === "refunded") {
-    return <Notice tone="info">This Ghost Link was refunded to its creator after expiry.</Notice>;
-  }
-  if (status.status === "unknown") {
-    return (
-      <Notice tone="info">
-        This Ghost Link has been settled (claimed or refunded) and its escrow account is
-        closed. Check the transaction history of the escrow address in an explorer for
-        details.
-      </Notice>
-    );
-  }
-  if (expired) {
-    return (
-      <Notice tone="warn">
-        This Ghost Link has expired and can now be refunded by its creator.
-      </Notice>
-    );
-  }
-  if (fragmentState === "missing" || fragmentState === "malformed") {
-    return (
-      <Notice tone="warn">
-        This claim link is incomplete. The secret portion may have been removed when the
-        link was copied. Ask the sender to share the full link again — everything after
-        the “#” matters.
-      </Notice>
-    );
-  }
-  if (secretMatches === false) {
-    return (
-      <Notice tone="danger">
-        This link’s secret does not belong to this claim. Ask the sender for the exact
-        original link.
-      </Notice>
+      <ClaimPanel
+        state={pageState === "valid" ? "loading" : pageState}
+        claim={PLACEHOLDER_CLAIM}
+        network={displayNetwork()}
+        walletStatus={wallet.connected ? "connected" : "disconnected"}
+        destinationMode={destinationMode}
+        manualAddress={manualAddress}
+        stage="idle"
+        onConnectWallet={() => setVisible(true)}
+        onChangeDestinationMode={setDestinationMode}
+        onChangeManualAddress={setManualAddress}
+        onClaim={() => {}}
+      />
     );
   }
 
-  // ── Active claim ─────────────────────────────────────────────────────────
+  // Reflect a successful claim in the display claim so the panel's success
+  // terminal state shows the signature.
+  const displayClaim: GhostClaimDisplay =
+    stage === "confirmed" && claimSig ? { ...claim, transactionSignature: claimSig } : claim;
+
   return (
-    <div className="mt-6 space-y-5">
-      <div className="rounded-xl border border-border bg-surface p-4 text-[13px]">
-        <SummaryRow k="Amount" v={formatAmount(status.amountRaw, status.tokenDecimals, status.tokenSymbol)} strong />
-        <SummaryRow k="Asset" v={status.isNativeSol ? "Native SOL" : `SPL token · ${shortAddress(status.assetMint)}`} />
-        <SummaryRow k="Created" v={formatUnix(status.createdAt)} />
-        <SummaryRow k="Expiration" v={`${formatUnix(status.expiresAt)} (${relativeExpiry(status.expiresAt)})`} />
-        <SummaryRow k="Network" v={status.network} />
-      </div>
-
-      <div>
-        <p className="mb-2 text-[12.5px] font-medium text-ink-dim">Deliver funds to</p>
-        {wallet.connected && wallet.publicKey ? (
-          <p className="rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-[12.5px]">
-            {wallet.publicKey.toBase58()}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <button
-              onClick={() => setVisible(true)}
-              className="w-full rounded-lg border border-border-strong py-2.5 text-[13px] font-medium hover:border-accent-dim"
-            >
-              Connect a wallet
-            </button>
-            <p className="text-center text-[11.5px] text-ink-faint">or paste a Solana address</p>
-            <input
-              value={pastedAddress}
-              onChange={(e) => setPastedAddress(e.target.value)}
-              placeholder="Destination address"
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-[12.5px] outline-none focus:border-accent-dim"
-            />
-            {pastedAddress && !destination ? (
-              <p className="text-[12px] text-danger">That is not a valid Solana address.</p>
-            ) : null}
-            {!status.isNativeSol && !wallet.connected ? (
-              <p className="text-[12px] text-warn">
-                Token claims currently require a connected wallet (it pays the network fee).
-              </p>
-            ) : null}
-          </div>
-        )}
-      </div>
-
-      {destination && config ? (
-        <div className="rounded-xl border border-border bg-surface p-4 text-[12.5px] text-ink-dim">
-          <p className="mb-1 font-medium text-ink">Transaction to be submitted</p>
-          <p>
-            Ed25519 authorization (signed locally by this link’s bearer key, bound to{" "}
-            <span className="font-mono">{shortAddress(destination.toBase58())}</span>) +
-            ghost_links::{status.isNativeSol ? "claim_sol" : "claim_spl"} → sends{" "}
-            {formatAmount(status.amountRaw, status.tokenDecimals, status.tokenSymbol)} from escrow{" "}
-            <span className="font-mono">{shortAddress(claimId)}</span>.
-            {wallet.connected
-              ? " Your wallet pays the network fee (≈ 0.000005 SOL)."
-              : " Network fee sponsored by the service relayer."}
-          </p>
-        </div>
-      ) : null}
-
-      {claim.isError ? (
-        <Notice tone="danger">
-          {claim.error instanceof Error ? claim.error.message : "The claim failed. Try again."}
-        </Notice>
-      ) : null}
-
-      <button
-        onClick={() => claim.mutate()}
-        disabled={!destination || !secret || secretMatches !== true || claim.isPending}
-        className="w-full rounded-lg bg-accent py-3 text-[13.5px] font-semibold text-bg transition-opacity hover:opacity-90 disabled:opacity-40"
-      >
-        {claim.isPending ? "Claiming…" : "Claim funds"}
-      </button>
-      <p className="text-center text-[11.5px] leading-relaxed text-ink-faint">
-        Don’t refresh this page — the secret was removed from the address bar and lives
-        only in this tab. If you navigate away, reopen the original link.
-      </p>
-    </div>
+    <ClaimPanel
+      state={pageState}
+      claim={displayClaim}
+      network={displayNetwork()}
+      walletStatus={wallet.connected ? "connected" : wallet.connecting ? "connecting" : "disconnected"}
+      walletAddress={wallet.publicKey?.toBase58()}
+      destinationMode={destinationMode}
+      manualAddress={manualAddress}
+      manualAddressError={manualAddressError}
+      stage={stage}
+      claimErrorMessage={claimErr}
+      explorerHref={claimSig ? explorerTxHref(claimSig) : undefined}
+      onConnectWallet={() => setVisible(true)}
+      onChangeDestinationMode={setDestinationMode}
+      onChangeManualAddress={setManualAddress}
+      onClaim={() => void runClaim()}
+    />
   );
 }
 
-function SummaryRow({ k, v, strong }: { k: string; v: React.ReactNode; strong?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
-      <span className="text-ink-faint">{k}</span>
-      <span className={strong ? "font-semibold text-ink" : "text-ink-dim"}>{v}</span>
-    </div>
-  );
+function statusToDisplay(s: ClaimStatusDto): GhostClaimDisplay {
+  const expired = s.expiresAt !== 0 && s.expiresAt * 1000 < Date.now();
+  const status =
+    s.status === "claimed"
+      ? "claimed"
+      : s.status === "refunded"
+        ? "refunded"
+        : s.status === "unknown"
+          ? "claimed"
+          : expired
+            ? "expired"
+            : "active";
+  return {
+    id: s.publicId,
+    claimAddress: s.publicId,
+    creatorAddress: s.creator,
+    assetMint: s.isNativeSol ? undefined : s.assetMint,
+    symbol: s.tokenSymbol,
+    amountRaw: s.amountRaw,
+    amountFormatted: rawToUi(BigInt(s.amountRaw), s.tokenDecimals),
+    createdAt: new Date(s.createdAt * 1000).toISOString(),
+    expiresAt: new Date(s.expiresAt * 1000).toISOString(),
+    status,
+    transactionSignature: s.claimSignature ?? s.refundSignature ?? undefined,
+    recoveryAvailable: false,
+  };
 }
 
-function Notice({
-  tone,
-  children,
-}: {
-  tone: "info" | "warn" | "danger" | "success";
-  children: React.ReactNode;
-}) {
-  const styles = {
-    info: "border-border bg-surface text-ink-dim",
-    warn: "border-warn/30 bg-warn/5 text-warn",
-    danger: "border-danger/30 bg-danger/5 text-danger",
-    success: "border-accent-dim/40 bg-accent/5 text-accent",
-  }[tone];
-  return (
-    <div className={`mt-6 rounded-xl border p-4 text-[13.5px] leading-relaxed ${styles}`}>
-      {children}
-    </div>
-  );
-}
+const PLACEHOLDER_CLAIM: GhostClaimDisplay = {
+  id: "",
+  claimAddress: "",
+  creatorAddress: "",
+  symbol: "",
+  amountRaw: "0",
+  amountFormatted: "0",
+  createdAt: new Date(0).toISOString(),
+  expiresAt: new Date(0).toISOString(),
+  status: "active",
+  recoveryAvailable: false,
+};

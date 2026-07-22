@@ -48,6 +48,8 @@ export type ClaimPanelProps = {
   manualAddressError?: string
   stage: TransactionStage
   networkFeeLabel?: string
+  /** Normalized, specific error message shown when stage is "failed". */
+  claimErrorMessage?: string
   /** Explorer URL for the successful claim transaction. */
   explorerHref?: string
   onConnectWallet: () => void
@@ -102,6 +104,7 @@ export function ClaimPanel({
   manualAddressError,
   stage,
   networkFeeLabel = '~0.000005 SOL',
+  claimErrorMessage,
   explorerHref,
   onConnectWallet,
   onChangeDestinationMode,
@@ -377,7 +380,8 @@ export function ClaimPanel({
               stage={stage}
               errorMessage={
                 stage === 'failed'
-                  ? 'The claim could not be confirmed. The funds remain escrowed — you can try again.'
+                  ? (claimErrorMessage ??
+                    'The claim could not be confirmed. The funds remain escrowed — you can try again.')
                   : undefined
               }
             />
