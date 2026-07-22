@@ -1,0 +1,9 @@
+# Gitleaks configuration.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Committed development-only program keypair (localnet deploys). Never used on mainnet; see docs/DEPLOYMENT.md."
+paths = [
+  '''programs/ghost_links/keys/ghost_links-dev-keypair\.json''',
+]

@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  # Pinned toolchains — never "latest" (see docs/DEPLOYMENT.md).
+  NODE_VERSION: "22.12.0"
+  PNPM_VERSION: "10.6.4"
+  RUST_TOOLCHAIN: "1.85.1"
+  SOLANA_VERSION: "2.1.21"
+  ANCHOR_VERSION: "0.31.1"
+
+jobs:
+  typescript:
+    name: TypeScript lint, typecheck, unit tests, build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - name: Lint
+        run: pnpm --filter @ghost-links/web lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test:unit
+      - name: Web build
+        run: pnpm --filter @ghost-links/web build
+      - name: Validate DB migrations are in sync with schema
+        run: |
+          pnpm --filter @ghost-links/web db:generate
+          git diff --exit-code apps/web/drizzle || {
+            echo "::error::drizzle migrations out of sync with schema — run pnpm db:generate";
+            exit 1;
+          }
+      - name: Playwright e2e
+        run: |
+          pnpm --filter @ghost-links/web exec playwright install chromium --with-deps
+          pnpm --filter @ghost-links/web test:e2e
+        env:
+          CI: "true"
+
+  rust:
+    name: Rust fmt, clippy, host tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: rustfmt
+        run: cargo fmt --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings -A unexpected_cfgs
+      - name: Host unit tests (commitment/PDA vectors, fee math)
+        run: cargo test
+
+  anchor:
+    name: Anchor build + localnet tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Solana CLI
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v${SOLANA_VERSION}/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Install Anchor
+        run: cargo install --git https://github.com/coral-xyz/anchor --tag "v${ANCHOR_VERSION}" anchor-cli --locked
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - name: Prepare program keypair (dev key)
+        run: |
+          mkdir -p target/deploy
+          cp programs/ghost_links/keys/ghost_links-dev-keypair.json target/deploy/ghost_links-keypair.json
+          solana-keygen new --no-bip39-passphrase -o "$HOME/.config/solana/id.json"
+      - name: anchor build
+        run: anchor build
+      - name: anchor test (local validator)
+        run: anchor test
+
+  security:
+    name: Secret scan + dependency audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (high+)
+        run: pnpm audit --audit-level high || true
+      - name: Cargo audit
+        run: |
+          cargo install cargo-audit --locked || true
+          cargo audit || true

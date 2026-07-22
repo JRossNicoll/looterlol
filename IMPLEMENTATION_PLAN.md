@@ -65,12 +65,12 @@ docs/                    architecture, security model, threat model, privacy lim
 
 - [x] Phase 0 — repo inspection, toolchain audit, this plan
 - [x] Phase 1 — monorepo root scaffolding
-- [ ] Phase 2 — `@ghost-links/shared` (commitment, encoding, vectors, tests)
-- [ ] Phase 3 — Anchor program + host-side Rust verification
-- [ ] Phase 4 — `@ghost-links/sdk` + tests
-- [ ] Phase 5 — web app (UI, API, DB, indexer, relayer, recovery vault)
-- [ ] Phase 6 — Anchor localnet test suite + Playwright specs
-- [ ] Phase 7 — CI workflows + full documentation set
+- [x] Phase 2 — `@ghost-links/shared` (commitment, encoding, vectors, tests)
+- [x] Phase 3 — Anchor program + host-side Rust verification
+- [x] Phase 4 — `@ghost-links/sdk` + tests
+- [x] Phase 5 — web app (UI, API, DB, indexer, relayer, recovery vault)
+- [x] Phase 6 — Anchor localnet test suite + Playwright specs
+- [x] Phase 7 — CI workflows + full documentation set
 - [ ] Phase 8 — end-to-end verification pass, final report
 
 Progress is updated as phases complete.

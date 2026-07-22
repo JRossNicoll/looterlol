@@ -1,0 +1,89 @@
+# Ghost Links
+
+Non-custodial payment links on Solana. Deposit SOL or SPL tokens into a
+program-controlled escrow and share a one-time claim link; whoever holds the
+link chooses the destination wallet. Expired links are refundable by their
+creator.
+
+**What this is:** a private claim link / walletless payment link / one-time
+bearer claim, with the recipient address not selected at creation.
+
+**What this is not:** an anonymity tool. Deposits, claims and refunds are
+ordinary public Solana transactions. The basic escrow version does **not**
+provide cryptographic unlinkability between deposits and withdrawals. See
+[docs/PRIVACY_LIMITATIONS.md](docs/PRIVACY_LIMITATIONS.md).
+
+## How it works
+
+```
+secret     = 32 CSPRNG bytes, generated in the sender's browser
+commitment = SHA-256("ghost-links-v1" || secret)
+claim PDA  = find_program_address(["ghost-link", commitment], program_id)
+claim URL  = https://<host>/claim/<claim-pda>#<base64url(secret)>
+```
+
+The secret travels only in the URL fragment, which browsers never send to
+servers. The on-chain program recomputes the commitment from the presented
+secret at claim time — no off-chain party can move escrowed funds.
+
+## Repository layout
+
+```
+apps/web              Next.js 15 app: UI, versioned API, indexer, relayer
+programs/ghost_links  Anchor program (Rust)
+packages/shared       commitment/encoding primitives + cross-language vectors
+packages/sdk          @ghost-links/sdk — tx builders, PDA math, claim URLs
+tests/                Anchor localnet integration tests
+docs/                 architecture, security, threat model, deployment
+```
+
+## Quick start
+
+Prerequisites: Node 22+, pnpm 10, Rust 1.85, Solana CLI 2.1.x, Anchor 0.31.1
+(see [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) for install
+commands; on Windows use WSL for the Solana toolchain).
+
+```bash
+pnpm install
+pnpm build:packages
+cp .env.example .env
+
+# terminal 1 — validator + program
+mkdir -p target/deploy
+cp programs/ghost_links/keys/ghost_links-dev-keypair.json target/deploy/ghost_links-keypair.json
+anchor build
+anchor localnet          # or: solana-test-validator + anchor deploy
+
+# terminal 2 — one-time config, then the app
+pnpm --filter @ghost-links/web init:config
+pnpm dev                 # http://localhost:3000
+
+# optional: database + indexer (requires PostgreSQL)
+pnpm db:migrate
+pnpm indexer
+```
+
+## Tests
+
+```bash
+pnpm test:unit                       # shared + sdk + web unit suites (Vitest)
+cargo test                           # Rust host tests incl. cross-language vectors
+anchor test                          # full on-chain suite on a local validator
+pnpm --filter @ghost-links/web test:e2e   # Playwright (build + start first)
+```
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
+- [docs/PRIVACY_LIMITATIONS.md](docs/PRIVACY_LIMITATIONS.md)
+- [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md)
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- [docs/SDK.md](docs/SDK.md)
+- [docs/API.md](docs/API.md)
+
+## Status
+
+Devnet-ready. **Mainnet deployment requires an external security audit** and a
+multisig upgrade authority; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
