@@ -88,3 +88,20 @@ Progress is updated as phases complete.
 | Playwright e2e (desktop + mobile Chromium) | 17 pass, 1 skip (project filter) |
 | `drizzle-kit generate` | migration in sync |
 | `anchor build` / `anchor test` | NOT runnable on this Windows host (no Solana toolchain); suite + pinned CI job provided — run on Linux/WSL per docs/LOCAL_DEVELOPMENT.md |
+
+## Hardening phase (2026-07-23)
+
+Signature-bound bearer claims replace the hash-preimage scheme; every claim
+must expire (≤30d default, 366d hard cap); claim accounts are closed on
+settlement with rent returned. Real toolchain verification moved to WSL2
+(Solana 2.1.21 / Anchor 0.31.1) — see docs/ and the final report for captured
+results. Transitive deps pinned so the Rust 1.79 BPF toolchain can build.
+
+- [x] H1 — program rewrite (ed25519 sysvar verification, mandatory expiry, close)
+- [x] H2 — shared/SDK/vectors (bearer keys, canonical message, dalek-verified vectors)
+- [x] H3 — web app (create/claim/vault/API/indexer/relayer)
+- [ ] H4 — real anchor build + localnet test suite in WSL
+- [ ] H5 — SDK-vs-IDL drift test against generated IDL
+- [ ] H6 — real PostgreSQL migration + constraint/indexer tests
+- [ ] H7 — devnet deploy (fresh keypair) + real create/claim/refund flows
+- [x] H8 — docs (ACCOUNT_STORAGE, security/threat/SDK/API/deploy updates)

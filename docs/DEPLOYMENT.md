@@ -35,6 +35,9 @@ USDC mint in `SUPPORTED_SPL_TOKENS`.
    authority to the multisig:
    `solana program set-upgrade-authority <PROGRAM_ID> --new-upgrade-authority <MULTISIG>`.
 4. Initialize config with the multisig as admin and a treasury fee recipient.
+   `init:config` pins the mainnet **genesis hash** into the config account;
+   verify it matches `solana genesis-hash` for mainnet-beta. This value is
+   immutable and anchors cross-network replay protection for claims.
 5. Verify: `solana program show <PROGRAM_ID>` must list the multisig as
    authority. The web UI displays the program id; cross-check explorers.
 6. Consider burning the upgrade authority once the program is stable.

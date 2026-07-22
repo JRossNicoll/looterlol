@@ -98,8 +98,43 @@ jobs:
           solana-keygen new --no-bip39-passphrase -o "$HOME/.config/solana/id.json"
       - name: anchor build
         run: anchor build
+      - name: Sync IDL into the SDK and check for drift
+        run: |
+          bash scripts/sync-idl.sh
+          pnpm --filter @ghost-links/sdk test
       - name: anchor test (local validator)
         run: anchor test
+
+  database:
+    name: PostgreSQL migration + constraint/indexer tests
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ghost_links
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/ghost_links
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - name: Run migrations
+        run: pnpm --filter @ghost-links/web db:migrate
+      - name: Constraint + indexer integration tests
+        run: pnpm --filter @ghost-links/web exec vitest run test/db/constraints.integration.ts
 
   security:
     name: Secret scan + dependency audit

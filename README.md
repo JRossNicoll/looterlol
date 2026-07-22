@@ -16,15 +16,19 @@ provide cryptographic unlinkability between deposits and withdrawals. See
 ## How it works
 
 ```
-secret     = 32 CSPRNG bytes, generated in the sender's browser
-commitment = SHA-256("ghost-links-v1" || secret)
-claim PDA  = find_program_address(["ghost-link", commitment], program_id)
-claim URL  = https://<host>/claim/<claim-pda>#<base64url(secret)>
+seed       = 32 CSPRNG bytes → Ed25519 bearer keypair (generated in the browser)
+claim PDA  = find_program_address(["ghost-link", bearer_pubkey], program_id)
+claim URL  = https://<host>/claim/<claim-pda>#<base64url(seed)>
+authorize  = Ed25519 signature over a canonical message binding
+             (genesis, program, claim PDA, recipient, nonce, expiry)
 ```
 
-The secret travels only in the URL fragment, which browsers never send to
-servers. The on-chain program recomputes the commitment from the presented
-secret at claim time — no off-chain party can move escrowed funds.
+The bearer seed travels only in the URL fragment, which browsers never send
+to servers. Claiming publishes only a signature (verified on-chain via the
+native Ed25519 program) — never the seed — so no off-chain party, and no
+transaction observer, can move or redirect escrowed funds. Every claim expires
+within a configurable maximum (default 30 days), so unclaimed funds always
+become refundable.
 
 ## Repository layout
 

@@ -49,7 +49,19 @@ pnpm --filter @ghost-links/web init:config
 ```
 
 `init:config` initializes the on-chain ProtocolConfig from your `.env`
-(fee bps, SOL bounds, fee recipient, SPL mint allowlist).
+(fee bps, SOL bounds, max claim lifetime, fee recipient, SPL mint allowlist).
+It also reads the cluster's genesis hash via RPC and pins it into the config —
+this is what binds claim authorizations to a single network.
+
+### Toolchain note: dependency pinning for the BPF build
+
+The Solana 2.1.21 platform tools bundle Rust 1.79, which cannot parse crates
+that require `edition2024` (or that raised their MSRV past 1.79). The committed
+`Cargo.lock` pins the affected transitive dependencies (e.g. `proc-macro-crate`,
+`indexmap`, `blake3`, `unicode-segmentation`) to the newest versions the 1.79
+SBF toolchain accepts. Do not run `cargo update` unpinned before `anchor build`
+on this toolchain; if you upgrade to platform tools that ship Rust ≥1.85, these
+pins can be relaxed.
 
 ### Web app
 
