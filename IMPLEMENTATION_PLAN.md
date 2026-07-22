@@ -71,6 +71,20 @@ docs/                    architecture, security model, threat model, privacy lim
 - [x] Phase 5 — web app (UI, API, DB, indexer, relayer, recovery vault)
 - [x] Phase 6 — Anchor localnet test suite + Playwright specs
 - [x] Phase 7 — CI workflows + full documentation set
-- [ ] Phase 8 — end-to-end verification pass, final report
+- [x] Phase 8 — end-to-end verification pass, final report
 
 Progress is updated as phases complete.
+
+## Final verification results (2026-07-23, Windows host)
+
+| Check | Result |
+|---|---|
+| `pnpm build:packages` (shared, sdk) | pass |
+| `pnpm test:unit` | 43 tests pass (shared 20, sdk 13, web 10) |
+| `cargo fmt --check` / `cargo clippy --all-targets` | clean (0 errors; anchor-macro cfg warnings only) |
+| `cargo test` (incl. cross-language commitment/PDA vectors) | 5 tests pass |
+| `next build` | pass, 15 routes |
+| `pnpm lint` | 0 errors, 1 intentional warning (data-URL QR `<img>`) |
+| Playwright e2e (desktop + mobile Chromium) | 17 pass, 1 skip (project filter) |
+| `drizzle-kit generate` | migration in sync |
+| `anchor build` / `anchor test` | NOT runnable on this Windows host (no Solana toolchain); suite + pinned CI job provided — run on Linux/WSL per docs/LOCAL_DEVELOPMENT.md |

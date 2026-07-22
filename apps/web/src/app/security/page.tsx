@@ -31,7 +31,8 @@ export default function SecurityPage() {
         The claim secret is generated in your browser with{" "}
         <span className="font-mono text-[12.5px]">crypto.getRandomValues</span> (32 bytes) and is
         carried exclusively in the URL fragment, which browsers do not transmit to servers. The
-        on-chain escrow stores only <span className="font-mono text-[12.5px]">SHA-256("ghost-links-v1" || secret)</span>.
+        on-chain escrow stores only{" "}
+        <span className="font-mono text-[12.5px]">SHA-256(&quot;ghost-links-v1&quot; || secret)</span>.
         Our API rejects any payload containing secret-like fields; claim pages are served with
         no-store caching, a strict Content Security Policy and{" "}
         <span className="font-mono text-[12.5px]">Referrer-Policy: no-referrer</span>.
