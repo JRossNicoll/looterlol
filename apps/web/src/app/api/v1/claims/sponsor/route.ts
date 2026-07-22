@@ -34,10 +34,13 @@ export const POST = withApiGuard("claims-sponsor", 10, async (req) => {
   const perClaim = await rateLimit(`sponsor-claim:${publicId}`, e.RELAYER_PER_CLAIM_ATTEMPTS, 3600);
   if (!perClaim.allowed) return apiError(429, "too many attempts for this claim");
 
-  // The claim must exist and be active before we spend anything on it.
+  // The claim must be live (settled claims are closed on-chain) and not
+  // expired before we spend anything on it.
   const chain = await fetchClaimFromChain(publicId);
-  if (!chain) return apiError(404, "claim not found");
-  if (chain.statusText !== "created") return apiError(409, "claim is not active");
+  if (!chain) return apiError(404, "claim not found or already settled");
+  if (Number(chain.account.expiresAt) * 1000 < Date.now()) {
+    return apiError(409, "claim has expired");
+  }
 
   let tx: Transaction;
   try {

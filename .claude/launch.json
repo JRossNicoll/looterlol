@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ghost-links-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@ghost-links/web", "start"],
+      "port": 3000
+    }
+  ]
+}

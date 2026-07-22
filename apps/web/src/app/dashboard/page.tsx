@@ -7,7 +7,6 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { NATIVE_SOL_SENTINEL, encodeSecret } from "@ghost-links/shared";
-import type { Commitment } from "@ghost-links/shared";
 import {
   refundSolInstruction,
   refundSplInstruction,
@@ -92,10 +91,11 @@ function DashboardBody({ address }: { address: string }) {
       )}
 
       <p className="mt-8 text-[11.5px] leading-relaxed text-ink-faint">
-        Claim secrets exist only in your browser (encrypted, if you opted in). Neither
+        Bearer keys exist only in your browser (encrypted, if you opted in). Neither
         the blockchain nor our servers store them, so a lost link cannot be
-        reconstructed here — only refunded after expiry. Clearing browser data removes
-        locally recoverable links; export a recovery file to keep them.
+        reconstructed here — only refunded after expiry (every link expires within the
+        protocol maximum). Clearing browser data removes locally recoverable links;
+        export a recovery file to keep them.
       </p>
     </div>
   );
@@ -141,19 +141,19 @@ function ClaimRow({
       const pid = new PublicKey(programId);
       const claimPda = new PublicKey(claim.publicId);
       const info = await connection.getAccountInfo(claimPda);
-      if (!info) throw new Error("claim account not found on chain");
+      if (!info) throw new Error("claim account not found on chain (already settled?)");
       const account = decodeGhostClaim(info.data);
-      const commitment = account.commitment as Commitment;
+      const bearerPubkey = account.bearerPubkey;
 
       const tx = new Transaction();
       if (claim.assetMint === NATIVE_SOL_SENTINEL) {
-        tx.add(refundSolInstruction({ programId: pid, commitment, creator: wallet.publicKey }));
+        tx.add(refundSolInstruction({ programId: pid, bearerPubkey, creator: wallet.publicKey }));
       } else {
         const mint = new PublicKey(claim.assetMint);
         tx.add(
           refundSplInstruction({
             programId: pid,
-            commitment,
+            bearerPubkey,
             mint,
             creator: wallet.publicKey,
             creatorTokenAccount: getAssociatedTokenAddressSync(mint, wallet.publicKey),
@@ -183,7 +183,7 @@ function ClaimRow({
     created: expired ? ["Expired", "text-warn"] : ["Active", "text-accent"],
     claimed: ["Claimed", "text-ink-dim"],
     refunded: ["Refunded", "text-ink-dim"],
-    cancelled: ["Cancelled", "text-ink-dim"],
+    unknown: ["Settled", "text-ink-dim"],
   }[claim.status] ?? ["Unknown", "text-ink-dim"];
 
   return (
@@ -217,7 +217,7 @@ function ClaimRow({
       </div>
       <div className="mt-3 grid gap-x-6 gap-y-1 text-[12px] text-ink-faint sm:grid-cols-2">
         <span>Created {formatUnix(claim.createdAt)}</span>
-        <span>{claim.expiresAt ? relativeExpiry(claim.expiresAt) : "Never expires"}</span>
+        <span>{relativeExpiry(claim.expiresAt)}</span>
         <a
           className="truncate font-mono underline decoration-border underline-offset-2 hover:text-ink-dim"
           href={explorerTx(explorerUrl, network, claim.creationSignature)}

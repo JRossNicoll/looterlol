@@ -14,7 +14,6 @@ import {
   NATIVE_SOL_SENTINEL,
   protocolFee,
   rawToUi,
-  toHex,
   uiToRaw,
 } from "@ghost-links/shared";
 import type { ClaimSecret } from "@ghost-links/shared";
@@ -26,7 +25,7 @@ import { formatUnix } from "@/lib/format";
 const formSchema = z.object({
   asset: z.string().min(1),
   amount: z.string().regex(/^\d+(\.\d+)?$/, "Enter a positive number"),
-  expiration: z.enum(["1h", "24h", "7d", "30d", "never"]),
+  expiration: z.enum(["1h", "24h", "7d", "30d"]),
   memo: z.string().max(120).optional(),
   saveLocally: z.boolean(),
 });
@@ -94,8 +93,7 @@ export default function CreatePage() {
       });
 
       const option = EXPIRATION_OPTIONS.find((o) => o.id === v.expiration)!;
-      const expiresAt =
-        option.seconds === null ? 0n : BigInt(Math.floor(Date.now() / 1000) + option.seconds);
+      const expiresAt = BigInt(Math.floor(Date.now() / 1000) + option.seconds);
 
       setStage({ name: "signing" });
       const prepared =
@@ -112,7 +110,7 @@ export default function CreatePage() {
               creator: wallet.publicKey,
             });
 
-      // Server-side quote for parity (commitment only — never the secret).
+      // Server-side quote for parity (public bearer key only — never the seed).
       await api
         .prepare({
           network: config.network,
@@ -120,7 +118,7 @@ export default function CreatePage() {
           amountRaw: quote.raw.toString(),
           expiration: v.expiration,
           creator: wallet.publicKey.toBase58(),
-          commitment: toHex(prepared.commitment),
+          bearerPubkey: prepared.bearerPubkey.toBase58(),
         })
         .catch(() => null); // advisory only
 
@@ -141,7 +139,7 @@ export default function CreatePage() {
         .register({
           network: config.network,
           publicId: prepared.publicClaimId,
-          commitment: toHex(prepared.commitment),
+          bearerPubkey: prepared.bearerPubkey.toBase58(),
           creator: wallet.publicKey.toBase58(),
           assetMint: v.asset === "SOL" ? NATIVE_SOL_SENTINEL : v.asset,
           amountRaw: quote.raw.toString(),
@@ -229,7 +227,7 @@ export default function CreatePage() {
         </Field>
 
         <Field label="Expiration">
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5">
             {EXPIRATION_OPTIONS.map((o) => (
               <label
                 key={o.id}
@@ -240,16 +238,10 @@ export default function CreatePage() {
                 }`}
               >
                 <input type="radio" value={o.id} {...form.register("expiration")} className="sr-only" />
-                {o.label.replace("No expiration", "Never")}
+                {o.label}
               </label>
             ))}
           </div>
-          {values.expiration === "never" ? (
-            <p className="mt-2 rounded-lg border border-warn/30 bg-warn/5 px-3 py-2 text-[12px] leading-relaxed text-warn">
-              A link without expiration can never be refunded. If the link is lost, the
-              funds are permanently locked. Choose this only if you are certain.
-            </p>
-          ) : null}
         </Field>
 
         <Field label="Private memo (optional)">
@@ -278,14 +270,10 @@ export default function CreatePage() {
             <Row k="Total debit" v={`${rawToUi(quote.total, selectedToken.decimals)} ${selectedToken.symbol}`} />
             <Row
               k="Expires"
-              v={
-                values.expiration === "never"
-                  ? "Never (not refundable)"
-                  : formatUnix(
-                      Math.floor(Date.now() / 1000) +
-                        (EXPIRATION_OPTIONS.find((o) => o.id === values.expiration)?.seconds ?? 0),
-                    )
-              }
+              v={formatUnix(
+                Math.floor(Date.now() / 1000) +
+                  (EXPIRATION_OPTIONS.find((o) => o.id === values.expiration)?.seconds ?? 0),
+              )}
             />
             <Row k="Refund policy" v="Creator only, after expiry" />
             <Row k="Revocability" v="Cannot be cancelled before expiry" />
@@ -427,7 +415,7 @@ function SuccessView({
             className="mt-0.5 accent-[#d9a441]"
           />
           I understand that if this link is lost and I have no recovery copy, the funds
-          are inaccessible until the link expires (and permanently if it never expires).
+          are locked until the link expires, after which I can refund them from the dashboard.
         </label>
 
         <button

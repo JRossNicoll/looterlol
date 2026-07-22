@@ -1,5 +1,5 @@
 {
-  "id": "bcbdeec0-258d-444b-98db-81958d6e1d9c",
+  "id": "27c15bef-b1b3-4e38-831e-33db3123c6e4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -38,8 +38,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "commitment": {
-          "name": "commitment",
+        "bearer_pubkey": {
+          "name": "bearer_pubkey",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -119,8 +119,8 @@
         }
       },
       "indexes": {
-        "claims_commitment_unique": {
-          "name": "claims_commitment_unique",
+        "claims_bearer_unique": {
+          "name": "claims_bearer_unique",
           "columns": [
             {
               "expression": "network",
@@ -129,7 +129,7 @@
               "nulls": "last"
             },
             {
-              "expression": "commitment",
+              "expression": "bearer_pubkey",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

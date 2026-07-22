@@ -14,12 +14,12 @@ export type RawTokenAmount = Brand<bigint, "RawTokenAmount">;
 export type UiAmount = Brand<string, "UiAmount">;
 /** Unix timestamp in seconds (matches on-chain i64 clocks). */
 export type UnixSeconds = Brand<number, "UnixSeconds">;
-/** 32-byte SHA-256 commitment over the domain-separated secret. */
-export type Commitment = Brand<Uint8Array, "Commitment">;
-/** 32-byte raw claim secret. Never leaves the browser unencrypted. */
+/** 32-byte Ed25519 bearer private seed. Never leaves the browser unencrypted. */
 export type ClaimSecret = Brand<Uint8Array, "ClaimSecret">;
-/** base64url-encoded claim secret carried in the URL fragment. */
+/** base64url-encoded bearer seed carried in the URL fragment. */
 export type EncodedSecret = Brand<string, "EncodedSecret">;
+/** Canonical claim authorization message bytes. */
+export type ClaimMessage = Brand<Uint8Array, "ClaimMessage">;
 /** Public claim identifier — the base58 claim PDA address. */
 export type PublicClaimId = Brand<string, "PublicClaimId">;
 

@@ -1,17 +1,16 @@
 import { PublicKey } from "@solana/web3.js";
-import { CLAIM_SEED, CONFIG_SEED, type Commitment } from "@ghost-links/shared";
+import { CLAIM_SEED, CONFIG_SEED } from "@ghost-links/shared";
 
 const CLAIM_SEED_BYTES = new TextEncoder().encode(CLAIM_SEED);
 const CONFIG_SEED_BYTES = new TextEncoder().encode(CONFIG_SEED);
 
-/** claim PDA = find(["ghost-link", commitment], programId) */
+/** claim PDA = find(["ghost-link", bearerPubkey], programId) */
 export function deriveClaimPda(
-  commitment: Commitment,
+  bearerPubkey: PublicKey,
   programId: PublicKey,
 ): [PublicKey, number] {
-  if (commitment.length !== 32) throw new Error("commitment must be 32 bytes");
   return PublicKey.findProgramAddressSync(
-    [CLAIM_SEED_BYTES, commitment],
+    [CLAIM_SEED_BYTES, bearerPubkey.toBytes()],
     programId,
   );
 }

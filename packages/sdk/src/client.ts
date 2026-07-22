@@ -5,24 +5,27 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import bs58 from "bs58";
 import {
-  createCommitment,
+  generateNonce,
   generateSecret,
   type ClaimSecret,
-  type Commitment,
   type Network,
   type PublicClaimId,
 } from "@ghost-links/shared";
 import { decodeGhostClaim, decodeProtocolConfig } from "./accounts.js";
 import type { GhostClaimAccount, ProtocolConfigAccount } from "./accounts.js";
+import { deriveBearerPubkey, signClaimMessage } from "./bearer.js";
 import {
   claimSolInstruction,
   claimSplInstruction,
   createSolClaimInstruction,
   createSplClaimInstruction,
+  ed25519VerifyInstruction,
   refundSolInstruction,
   refundSplInstruction,
 } from "./instructions.js";
+import { buildClaimMessage } from "./message.js";
 import { deriveClaimPda, deriveConfigPda } from "./pda.js";
 import { createClaimUrl } from "./url.js";
 
@@ -35,9 +38,10 @@ export interface GhostLinksClientOptions {
 }
 
 export interface PreparedClaim {
-  /** The raw secret. Handle with care; never send it anywhere. */
+  /** The bearer private seed. Handle with care; never send it anywhere. */
   secret: ClaimSecret;
-  commitment: Commitment;
+  bearerPubkey: PublicKey;
+  nonce: bigint;
   claimPda: PublicKey;
   publicClaimId: PublicClaimId;
   /** Unsigned transaction for the creator wallet to sign and send. */
@@ -45,6 +49,7 @@ export interface PreparedClaim {
   /** Full claim URL (only when appOrigin was provided). */
   claimUrl: string | null;
   protocolFee: bigint;
+  expiresAt: bigint;
 }
 
 export class GhostLinksClient {
@@ -76,50 +81,58 @@ export class GhostLinksClient {
     return decodeGhostClaim(info.data);
   }
 
-  async getClaimByCommitment(commitment: Commitment): Promise<GhostClaimAccount | null> {
-    const [pda] = deriveClaimPda(commitment, this.programId);
+  async getClaimBySecret(secret: ClaimSecret): Promise<GhostClaimAccount | null> {
+    const [pda] = deriveClaimPda(deriveBearerPubkey(secret), this.programId);
     return this.getClaim(pda);
   }
 
-  private async buildTx(ix: TransactionInstruction, feePayer: PublicKey): Promise<Transaction> {
+  private async buildTx(
+    ixs: TransactionInstruction[],
+    feePayer: PublicKey,
+  ): Promise<Transaction> {
     const { blockhash, lastValidBlockHeight } =
       await this.connection.getLatestBlockhash("confirmed");
     const tx = new Transaction({ blockhash, lastValidBlockHeight, feePayer });
-    tx.add(ix);
+    tx.add(...ixs);
     return tx;
   }
 
-  /** Generates the secret locally, derives everything, returns an unsigned tx. */
+  /** Generates the bearer seed locally, derives everything, returns an unsigned tx. */
   async createSolClaim(args: {
     amountLamports: bigint;
-    /** unix seconds, or 0n for no expiry */
+    /** unix seconds; must be within the protocol maximum lifetime. */
     expiresAt: bigint;
     creator: PublicKey;
-    /** Inject a secret only in tests. Omit in production code. */
+    /** Inject fixtures only in tests. Omit in production code. */
     secretOverride?: ClaimSecret;
+    nonceOverride?: bigint;
   }): Promise<PreparedClaim> {
     const config = await this.getConfig();
     const secret = args.secretOverride ?? generateSecret();
-    const commitment = await createCommitment(secret);
-    const [claimPda] = deriveClaimPda(commitment, this.programId);
+    const nonce = args.nonceOverride ?? generateNonce();
+    const bearerPubkey = deriveBearerPubkey(secret);
+    const [claimPda] = deriveClaimPda(bearerPubkey, this.programId);
     const ix = createSolClaimInstruction({
       programId: this.programId,
-      commitment,
+      bearerPubkey,
+      nonce,
       amount: args.amountLamports,
       expiresAt: args.expiresAt,
       creator: args.creator,
       feeRecipient: config.feeRecipient,
     });
-    const transaction = await this.buildTx(ix, args.creator);
+    const transaction = await this.buildTx([ix], args.creator);
     const publicClaimId = claimPda.toBase58() as PublicClaimId;
     return {
       secret,
-      commitment,
+      bearerPubkey,
+      nonce,
       claimPda,
       publicClaimId,
       transaction,
       claimUrl: this.appOrigin ? createClaimUrl(this.appOrigin, publicClaimId, secret) : null,
       protocolFee: (args.amountLamports * BigInt(config.protocolFeeBps)) / 10_000n,
+      expiresAt: args.expiresAt,
     };
   }
 
@@ -129,17 +142,20 @@ export class GhostLinksClient {
     expiresAt: bigint;
     creator: PublicKey;
     secretOverride?: ClaimSecret;
+    nonceOverride?: bigint;
   }): Promise<PreparedClaim> {
     const config = await this.getConfig();
     if (!config.supportedMints.some((m) => m.equals(args.mint))) {
       throw new Error("mint is not on the program allowlist");
     }
     const secret = args.secretOverride ?? generateSecret();
-    const commitment = await createCommitment(secret);
-    const [claimPda] = deriveClaimPda(commitment, this.programId);
+    const nonce = args.nonceOverride ?? generateNonce();
+    const bearerPubkey = deriveBearerPubkey(secret);
+    const [claimPda] = deriveClaimPda(bearerPubkey, this.programId);
     const ix = createSplClaimInstruction({
       programId: this.programId,
-      commitment,
+      bearerPubkey,
+      nonce,
       amount: args.amountRaw,
       expiresAt: args.expiresAt,
       creator: args.creator,
@@ -147,78 +163,116 @@ export class GhostLinksClient {
       mint: args.mint,
       creatorTokenAccount: getAssociatedTokenAddressSync(args.mint, args.creator),
     });
-    const transaction = await this.buildTx(ix, args.creator);
+    const transaction = await this.buildTx([ix], args.creator);
     const publicClaimId = claimPda.toBase58() as PublicClaimId;
     return {
       secret,
-      commitment,
+      bearerPubkey,
+      nonce,
       claimPda,
       publicClaimId,
       transaction,
       claimUrl: this.appOrigin ? createClaimUrl(this.appOrigin, publicClaimId, secret) : null,
       protocolFee: (args.amountRaw * BigInt(config.protocolFeeBps)) / 10_000n,
+      expiresAt: args.expiresAt,
     };
   }
 
+  /**
+   * Builds [ed25519 verify, claim] as a pair. The bearer seed signs the
+   * canonical message locally; only the signature enters the transaction.
+   */
   async buildClaimSolTransaction(args: {
     secret: ClaimSecret;
     recipient: PublicKey;
     feePayer?: PublicKey;
   }): Promise<Transaction> {
-    const commitment = await createCommitment(args.secret);
-    const ix = claimSolInstruction({
+    const bearerPubkey = deriveBearerPubkey(args.secret);
+    const [claimPda] = deriveClaimPda(bearerPubkey, this.programId);
+    const [claim, config] = await Promise.all([this.getClaim(claimPda), this.getConfig()]);
+    if (!claim) throw new Error("claim not found on chain (settled or never created)");
+    const message = buildClaimMessage({
+      genesisHash: config.genesisHash,
       programId: this.programId,
-      commitment,
-      secret: args.secret,
+      claimPda,
       recipient: args.recipient,
+      nonce: claim.nonce,
+      expiresAt: claim.expiresAt,
     });
-    return this.buildTx(ix, args.feePayer ?? args.recipient);
+    const signature = signClaimMessage(args.secret, message);
+    const ixs = [
+      ed25519VerifyInstruction({ bearerPubkey, message, signature }),
+      claimSolInstruction({
+        programId: this.programId,
+        bearerPubkey,
+        creator: claim.creator,
+        recipient: args.recipient,
+      }),
+    ];
+    return this.buildTx(ixs, args.feePayer ?? args.recipient);
   }
 
   async buildClaimSplTransaction(args: {
     secret: ClaimSecret;
+    /** Wallet that will OWN the received tokens (bound into the signature). */
+    recipientOwner: PublicKey;
     recipientTokenAccount: PublicKey;
     feePayer: PublicKey;
   }): Promise<Transaction> {
-    const commitment = await createCommitment(args.secret);
-    const claim = await this.getClaimByCommitment(commitment);
-    if (!claim) throw new Error("claim not found on chain");
-    const ix = claimSplInstruction({
+    const bearerPubkey = deriveBearerPubkey(args.secret);
+    const [claimPda] = deriveClaimPda(bearerPubkey, this.programId);
+    const [claim, config] = await Promise.all([this.getClaim(claimPda), this.getConfig()]);
+    if (!claim) throw new Error("claim not found on chain (settled or never created)");
+    const message = buildClaimMessage({
+      genesisHash: config.genesisHash,
       programId: this.programId,
-      commitment,
-      secret: args.secret,
-      mint: claim.assetMint,
-      recipientTokenAccount: args.recipientTokenAccount,
-      creator: claim.creator,
+      claimPda,
+      recipient: args.recipientOwner,
+      nonce: claim.nonce,
+      expiresAt: claim.expiresAt,
     });
-    return this.buildTx(ix, args.feePayer);
+    const signature = signClaimMessage(args.secret, message);
+    const ixs = [
+      ed25519VerifyInstruction({ bearerPubkey, message, signature }),
+      claimSplInstruction({
+        programId: this.programId,
+        bearerPubkey,
+        mint: claim.assetMint,
+        recipientTokenAccount: args.recipientTokenAccount,
+        creator: claim.creator,
+      }),
+    ];
+    return this.buildTx(ixs, args.feePayer);
   }
 
   async buildRefundSolTransaction(args: {
-    commitment: Commitment;
+    bearerPubkey: PublicKey;
     creator: PublicKey;
   }): Promise<Transaction> {
     const ix = refundSolInstruction({
       programId: this.programId,
-      commitment: args.commitment,
+      bearerPubkey: args.bearerPubkey,
       creator: args.creator,
     });
-    return this.buildTx(ix, args.creator);
+    return this.buildTx([ix], args.creator);
   }
 
   async buildRefundSplTransaction(args: {
-    commitment: Commitment;
+    bearerPubkey: PublicKey;
     creator: PublicKey;
   }): Promise<Transaction> {
-    const claim = await this.getClaimByCommitment(args.commitment);
-    if (!claim) throw new Error("claim not found on chain");
+    const [claimPda] = deriveClaimPda(args.bearerPubkey, this.programId);
+    const claim = await this.getClaim(claimPda);
+    if (!claim) throw new Error("claim not found on chain (settled or never created)");
     const ix = refundSplInstruction({
       programId: this.programId,
-      commitment: args.commitment,
+      bearerPubkey: args.bearerPubkey,
       mint: claim.assetMint,
       creator: args.creator,
       creatorTokenAccount: getAssociatedTokenAddressSync(claim.assetMint, args.creator),
     });
-    return this.buildTx(ix, args.creator);
+    return this.buildTx([ix], args.creator);
   }
 }
+
+export { bs58 };

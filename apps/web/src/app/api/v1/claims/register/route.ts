@@ -10,8 +10,8 @@ import { findToken } from "@/lib/tokens";
 /**
  * Registers public operational metadata for a submitted claim. Every field is
  * re-verified against the on-chain account before anything is stored — the
- * client is treated as untrusted. No secret ever transits this endpoint
- * (strict schema; unknown fields rejected).
+ * client is treated as untrusted. Only the PUBLIC bearer key transits this
+ * endpoint (strict schema; unknown fields rejected).
  */
 export const POST = withApiGuard("claims-register", 20, async (req) => {
   const body = await parseBody(req, registerClaimRequest);
@@ -35,28 +35,27 @@ export const POST = withApiGuard("claims-register", 20, async (req) => {
     return json({ registered: false, reason: "database disabled" }, 202);
   }
 
-  const token = findToken(verified.claim.account.assetMint.toBase58() ?? NATIVE_SOL_SENTINEL);
   const account = verified.claim.account;
-  const row = {
-    publicId: payload.publicId,
-    network: payload.network,
-    programId: programId().toBase58(),
-    pdaAddress: payload.publicId,
-    commitment: payload.commitment,
-    creatorAddress: account.creator.toBase58(),
-    assetMint: account.assetMint.toBase58(),
-    amountRaw: account.amount,
-    tokenDecimals: token?.decimals ?? (account.assetMint.toBase58() === NATIVE_SOL_SENTINEL ? 9 : 0),
-    createdAtChain: account.createdAt,
-    expiresAtChain: account.expiresAt,
-    status: "created" as const,
-    creationSignature: payload.creationSignature,
-    lastVerifiedAt: new Date(),
-  };
-
+  const mint = account.assetMint.toBase58();
+  const token = findToken(mint);
   await db
     .insert(schema.claims)
-    .values(row)
+    .values({
+      publicId: payload.publicId,
+      network: payload.network,
+      programId: programId().toBase58(),
+      pdaAddress: payload.publicId,
+      bearerPubkey: account.bearerPubkey.toBase58(),
+      creatorAddress: account.creator.toBase58(),
+      assetMint: mint,
+      amountRaw: account.amount,
+      tokenDecimals: token?.decimals ?? (mint === NATIVE_SOL_SENTINEL ? 9 : 0),
+      createdAtChain: account.createdAt,
+      expiresAtChain: account.expiresAt,
+      status: "created" as const,
+      creationSignature: payload.creationSignature,
+      lastVerifiedAt: new Date(),
+    })
     .onConflictDoNothing({ target: [schema.claims.creationSignature] });
 
   const stored = await db.query.claims.findFirst({

@@ -15,7 +15,8 @@ export type ParsedEvent =
   | {
       kind: "created";
       claim: string;
-      commitmentHex: string;
+      bearerPubkey: string;
+      nonce: bigint;
       creator: string;
       assetMint: string;
       amount: bigint;
@@ -23,8 +24,23 @@ export type ParsedEvent =
       createdAt: bigint;
       expiresAt: bigint;
     }
-  | { kind: "claimed"; claim: string; recipient: string; amount: bigint; claimedAt: bigint }
-  | { kind: "refunded"; claim: string; creator: string; amount: bigint; refundedAt: bigint };
+  | {
+      kind: "claimed";
+      claim: string;
+      recipient: string;
+      creator: string;
+      assetMint: string;
+      amount: bigint;
+      claimedAt: bigint;
+    }
+  | {
+      kind: "refunded";
+      claim: string;
+      creator: string;
+      assetMint: string;
+      amount: bigint;
+      refundedAt: bigint;
+    };
 
 /** Parses "Program data: <base64>" log lines emitted by anchor's emit!. */
 export function parseEventLogs(logs: string[]): ParsedEvent[] {
@@ -46,7 +62,8 @@ export function parseEventLogs(logs: string[]): ParsedEvent[] {
         out.push({
           kind: "created",
           claim: new PublicKey(r.fixedBytes(32)).toBase58(),
-          commitmentHex: Buffer.from(r.fixedBytes(32)).toString("hex"),
+          bearerPubkey: new PublicKey(r.fixedBytes(32)).toBase58(),
+          nonce: r.u64(),
           creator: new PublicKey(r.fixedBytes(32)).toBase58(),
           assetMint: new PublicKey(r.fixedBytes(32)).toBase58(),
           amount: r.u64(),
@@ -59,11 +76,8 @@ export function parseEventLogs(logs: string[]): ParsedEvent[] {
           kind: "claimed",
           claim: new PublicKey(r.fixedBytes(32)).toBase58(),
           recipient: new PublicKey(r.fixedBytes(32)).toBase58(),
-          // skip asset_mint
-          ...(() => {
-            r.fixedBytes(32);
-            return {};
-          })(),
+          creator: new PublicKey(r.fixedBytes(32)).toBase58(),
+          assetMint: new PublicKey(r.fixedBytes(32)).toBase58(),
           amount: r.u64(),
           claimedAt: r.i64(),
         });
@@ -72,10 +86,7 @@ export function parseEventLogs(logs: string[]): ParsedEvent[] {
           kind: "refunded",
           claim: new PublicKey(r.fixedBytes(32)).toBase58(),
           creator: new PublicKey(r.fixedBytes(32)).toBase58(),
-          ...(() => {
-            r.fixedBytes(32);
-            return {};
-          })(),
+          assetMint: new PublicKey(r.fixedBytes(32)).toBase58(),
           amount: r.u64(),
           refundedAt: r.i64(),
         });

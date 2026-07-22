@@ -1,26 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { PublicKey } from "@solana/web3.js";
 import {
   encodeSecret,
   generateSecret,
-  createCommitment,
   toHex,
   registerClaimRequest,
   prepareClaimRequest,
 } from "@ghost-links/shared";
-import { safeUrlForLogs } from "../src/lib/logger.js";
+import { deriveBearerPubkey } from "@ghost-links/sdk";
+import { safeUrlForLogs } from "../src/lib/logger";
 
 /**
  * Proves the payloads the web app sends to its own API cannot contain the
- * claim secret: byte patterns of a real secret (raw hex and base64url) must
- * not appear in any serialized request body, and strict schemas reject any
- * attempt to smuggle extra fields.
+ * bearer private seed: byte patterns of a real seed (raw hex and base64url)
+ * must not appear in any serialized request body, and strict schemas reject
+ * any attempt to smuggle extra fields.
  */
-describe("secret never reaches the API", () => {
-  it("register/prepare payloads never contain secret material", async () => {
-    const secret = generateSecret();
-    const commitment = await createCommitment(secret);
-    const encoded = encodeSecret(secret);
-    const secretHex = toHex(secret);
+describe("bearer seed never reaches the API", () => {
+  it("register/prepare payloads never contain seed material", () => {
+    const seed = generateSecret();
+    const bearerPubkey = deriveBearerPubkey(seed);
+    const encoded = encodeSecret(seed);
+    const seedHex = toHex(seed);
 
     const preparePayload = {
       network: "devnet",
@@ -28,12 +29,12 @@ describe("secret never reaches the API", () => {
       amountRaw: "1000000000",
       expiration: "24h",
       creator: "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
-      commitment: toHex(commitment),
+      bearerPubkey: bearerPubkey.toBase58(),
     };
     const registerPayload = {
       network: "devnet",
       publicId: "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
-      commitment: toHex(commitment),
+      bearerPubkey: bearerPubkey.toBase58(),
       creator: "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy",
       assetMint: "11111111111111111111111111111111",
       amountRaw: "1000000000",
@@ -44,16 +45,19 @@ describe("secret never reaches the API", () => {
     for (const payload of [preparePayload, registerPayload]) {
       const body = JSON.stringify(payload);
       expect(body).not.toContain(encoded);
-      expect(body).not.toContain(secretHex);
+      expect(body).not.toContain(seedHex);
     }
-    // The commitment is a one-way hash: presence of commitment != secret.
+    // The bearer pubkey is one-way (ed25519): its presence reveals no seed.
+    expect(PublicKey.isOnCurve(bearerPubkey.toBytes())).toBe(true);
     expect(prepareClaimRequest.safeParse(preparePayload).success).toBe(true);
     expect(registerClaimRequest.safeParse(registerPayload).success).toBe(true);
 
     // Smuggling attempts are rejected outright.
-    expect(
-      registerClaimRequest.safeParse({ ...registerPayload, secret: encoded }).success,
-    ).toBe(false);
+    for (const key of ["secret", "seed", "bearerSeed"]) {
+      expect(
+        registerClaimRequest.safeParse({ ...registerPayload, [key]: encoded }).success,
+      ).toBe(false);
+    }
   });
 
   it("safeUrlForLogs strips fragments before anything can be logged", () => {

@@ -13,6 +13,7 @@ export interface PublicConfig {
   feeRecipient: string | null;
   minSolLamports: string;
   maxSolLamports: string;
+  maxClaimLifetimeSeconds: number;
   sponsoredClaimsEnabled: boolean;
   explorerUrl: string;
   relayerPubkey: string | null;
@@ -31,7 +32,7 @@ export interface TokenInfoDto {
 export interface ClaimStatusDto {
   publicId: string;
   network: string;
-  status: "created" | "claimed" | "refunded" | "cancelled";
+  status: "created" | "claimed" | "refunded" | "unknown";
   assetMint: string;
   isNativeSol: boolean;
   amountRaw: string;
@@ -51,7 +52,7 @@ export interface WalletClaimDto {
   tokenDecimals: number;
   createdAt: number;
   expiresAt: number;
-  status: "created" | "claimed" | "refunded" | "cancelled";
+  status: "created" | "claimed" | "refunded" | "unknown";
   creationSignature: string;
   claimSignature: string | null;
   refundSignature: string | null;
@@ -91,7 +92,7 @@ export const api = {
     amountRaw: string;
     expiration: string;
     creator: string;
-    commitment: string;
+    bearerPubkey: string;
   }) =>
     post<{
       expectedPda: string;
@@ -104,7 +105,7 @@ export const api = {
   register: (body: {
     network: string;
     publicId: string;
-    commitment: string;
+    bearerPubkey: string;
     creator: string;
     assetMint: string;
     amountRaw: string;

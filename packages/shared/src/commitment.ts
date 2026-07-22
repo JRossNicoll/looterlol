@@ -1,12 +1,9 @@
-import type { ClaimSecret, Commitment } from "./brand.js";
-import {
-  COMMITMENT_DOMAIN_BYTES,
-  COMMITMENT_LENGTH,
-  SECRET_LENGTH,
-} from "./constants.js";
+import type { ClaimSecret } from "./brand.js";
+import { SECRET_LENGTH } from "./constants.js";
 
 /**
- * Generate a fresh 32-byte claim secret using the platform CSPRNG.
+ * Generate a fresh 32-byte bearer private seed using the platform CSPRNG.
+ * The Ed25519 bearer keypair is derived from this seed (packages/sdk).
  * Must only ever run in the environment that owns the secret (the browser
  * for real links; Node only for tests and vector generation).
  */
@@ -16,24 +13,15 @@ export function generateSecret(): ClaimSecret {
   return secret as ClaimSecret;
 }
 
-/**
- * commitment = SHA-256( "ghost-links-v1" || secret )
- *
- * Domain separation prevents cross-protocol preimage reuse. The Rust program
- * computes the identical hash on-chain (programs/ghost_links/src/lib.rs) and
- * both sides are pinned by packages/shared/test-vectors/commitments.json.
- */
-export async function createCommitment(secret: ClaimSecret): Promise<Commitment> {
-  if (secret.length !== SECRET_LENGTH) {
-    throw new Error(`secret must be exactly ${SECRET_LENGTH} bytes`);
-  }
-  const preimage = new Uint8Array(COMMITMENT_DOMAIN_BYTES.length + secret.length);
-  preimage.set(COMMITMENT_DOMAIN_BYTES, 0);
-  preimage.set(secret, COMMITMENT_DOMAIN_BYTES.length);
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", preimage);
-  const out = new Uint8Array(digest);
-  if (out.length !== COMMITMENT_LENGTH) throw new Error("unexpected digest length");
-  return out as Commitment;
+/** Generate a random non-zero u64 claim nonce. */
+export function generateNonce(): bigint {
+  const bytes = new Uint8Array(8);
+  do {
+    globalThis.crypto.getRandomValues(bytes);
+  } while (bytes.every((b) => b === 0));
+  let n = 0n;
+  for (let i = 7; i >= 0; i--) n = (n << 8n) | BigInt(bytes[i] ?? 0);
+  return n;
 }
 
 /** Constant-time byte comparison (defensive; used in browser-side checks). */

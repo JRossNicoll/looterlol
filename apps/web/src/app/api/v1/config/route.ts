@@ -12,6 +12,7 @@ export const GET = withApiGuard("config", 120, async () => {
     feeRecipient: e.GHOST_LINK_FEE_RECIPIENT || null,
     minSolLamports: e.GHOST_LINK_MIN_SOL_LAMPORTS.toString(),
     maxSolLamports: e.GHOST_LINK_MAX_SOL_LAMPORTS.toString(),
+    maxClaimLifetimeSeconds: e.GHOST_LINK_MAX_CLAIM_LIFETIME_SECONDS,
     sponsoredClaimsEnabled: e.ENABLE_SPONSORED_CLAIMS,
     explorerUrl: e.NEXT_PUBLIC_EXPLORER_URL,
     relayerPubkey: e.ENABLE_SPONSORED_CLAIMS

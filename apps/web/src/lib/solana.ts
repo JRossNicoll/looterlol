@@ -1,9 +1,4 @@
 import { Connection, PublicKey } from "@solana/web3.js";
-import {
-  ClaimStatus,
-  NATIVE_SOL_SENTINEL,
-  toHex,
-} from "@ghost-links/shared";
 import { decodeGhostClaim, type GhostClaimAccount } from "@ghost-links/sdk";
 import { env } from "./env";
 
@@ -23,24 +18,18 @@ export function programId(): PublicKey {
   return new PublicKey(env().NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID);
 }
 
-export interface VerifiedClaim {
+export interface LiveClaim {
   account: GhostClaimAccount;
   pda: PublicKey;
-  statusText: "created" | "claimed" | "refunded" | "cancelled";
 }
 
-const STATUS_TEXT = {
-  [ClaimStatus.Created]: "created",
-  [ClaimStatus.Claimed]: "claimed",
-  [ClaimStatus.Refunded]: "refunded",
-  [ClaimStatus.Cancelled]: "cancelled",
-} as const;
-
 /**
- * Reads a claim account straight from chain. This — not the database — is the
- * source of truth. Returns null when the account does not exist.
+ * Reads a claim account straight from chain. A live account means the claim
+ * is unsettled ("created"); settled claims are CLOSED on-chain (rent
+ * returned to the creator), so their history lives in the indexer database.
+ * Returns null when the account does not exist.
  */
-export async function fetchClaimFromChain(pdaAddress: string): Promise<VerifiedClaim | null> {
+export async function fetchClaimFromChain(pdaAddress: string): Promise<LiveClaim | null> {
   let pda: PublicKey;
   try {
     pda = new PublicKey(pdaAddress);
@@ -50,33 +39,30 @@ export async function fetchClaimFromChain(pdaAddress: string): Promise<VerifiedC
   const info = await getConnection().getAccountInfo(pda);
   if (!info) return null;
   if (!info.owner.equals(programId())) return null;
-  const account = decodeGhostClaim(info.data);
-  return { account, pda, statusText: STATUS_TEXT[account.status] };
+  return { account: decodeGhostClaim(info.data), pda };
 }
 
 /**
  * Server-side verification for /claims/register: the client's registration
  * payload is only accepted if it matches the actual on-chain account. Client
- * values are never trusted directly.
+ * values are never trusted.
  */
 export async function verifyRegistration(payload: {
   publicId: string;
-  commitment: string;
+  bearerPubkey: string;
   creator: string;
   assetMint: string;
   amountRaw: string;
   expiresAt: number;
-}): Promise<{ ok: true; claim: VerifiedClaim } | { ok: false; reason: string }> {
+}): Promise<{ ok: true; claim: LiveClaim } | { ok: false; reason: string }> {
   const claim = await fetchClaimFromChain(payload.publicId);
   if (!claim) return { ok: false, reason: "claim account not found on chain" };
   const a = claim.account;
-  if (toHex(a.commitment) !== payload.commitment) {
-    return { ok: false, reason: "commitment mismatch" };
+  if (a.bearerPubkey.toBase58() !== payload.bearerPubkey) {
+    return { ok: false, reason: "bearer key mismatch" };
   }
   if (a.creator.toBase58() !== payload.creator) return { ok: false, reason: "creator mismatch" };
-  const mint = a.assetMint.toBase58();
-  const expectedMint = payload.assetMint === "SOL" ? NATIVE_SOL_SENTINEL : payload.assetMint;
-  if (mint !== expectedMint) return { ok: false, reason: "mint mismatch" };
+  if (a.assetMint.toBase58() !== payload.assetMint) return { ok: false, reason: "mint mismatch" };
   if (a.amount.toString() !== payload.amountRaw) return { ok: false, reason: "amount mismatch" };
   if (Number(a.expiresAt) !== payload.expiresAt) return { ok: false, reason: "expiry mismatch" };
   return { ok: true, claim };

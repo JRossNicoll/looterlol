@@ -14,6 +14,7 @@ import {
   Transaction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
+import bs58 from "bs58";
 import {
   deriveConfigPda,
   initializeConfigInstruction,
@@ -39,6 +40,9 @@ async function main(): Promise<void> {
   const existing = await connection.getAccountInfo(configPda);
 
   if (!existing) {
+    // Pin the cluster identity into the config: it anchors cross-network
+    // replay protection for claim authorizations.
+    const genesisHash = bs58.decode(await connection.getGenesisHash());
     const ix = initializeConfigInstruction({
       programId: PROGRAM_ID,
       admin: admin.publicKey,
@@ -46,6 +50,8 @@ async function main(): Promise<void> {
       protocolFeeBps: Number(process.env.GHOST_LINK_PROTOCOL_FEE_BPS ?? 25),
       minSolLamports: BigInt(process.env.GHOST_LINK_MIN_SOL_LAMPORTS ?? "1000000"),
       maxSolLamports: BigInt(process.env.GHOST_LINK_MAX_SOL_LAMPORTS ?? "100000000000"),
+      maxClaimLifetimeSeconds: BigInt(process.env.GHOST_LINK_MAX_CLAIM_LIFETIME_SECONDS ?? "2592000"),
+      genesisHash,
     });
     const sig = await sendAndConfirmTransaction(connection, new Transaction().add(ix), [admin]);
     console.log(`config initialized: ${sig}`);

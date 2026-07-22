@@ -20,7 +20,10 @@ const DB_NAME = "ghost-links-vault";
 const DB_VERSION = 1;
 const STORE_SECRETS = "secrets";
 const STORE_KEYS = "keys";
-const EXPORT_VERSION = 1;
+// v2: stored 32 bytes are the Ed25519 bearer SEED (signature-bound claims).
+// v1 exports carried hash-preimage secrets for the retired scheme and are
+// rejected on import with a clear error.
+const EXPORT_VERSION = 2;
 const PBKDF2_ITERATIONS = 600_000;
 
 export interface VaultRecord {

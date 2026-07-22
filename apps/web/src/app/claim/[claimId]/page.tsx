@@ -9,12 +9,16 @@ import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
-import { createCommitment, decodeSecret } from "@ghost-links/shared";
-import type { ClaimSecret, Commitment } from "@ghost-links/shared";
+import { decodeSecret } from "@ghost-links/shared";
+import type { ClaimSecret } from "@ghost-links/shared";
 import {
-  claimSolInstruction,
+  GhostLinksClient,
   claimSplInstruction,
+  deriveBearerPubkey,
   deriveClaimPda,
+  ed25519VerifyInstruction,
+  buildClaimMessage,
+  signClaimMessage,
 } from "@ghost-links/sdk";
 import { api, type ClaimStatusDto } from "@/lib/client-api";
 import { explorerTx, formatAmount, formatUnix, relativeExpiry, shortAddress } from "@/lib/format";
@@ -22,13 +26,13 @@ import { explorerTx, formatAmount, formatUnix, relativeExpiry, shortAddress } fr
 /**
  * The claim page.
  *
- * SECRET HANDLING: the fragment is read once on mount, decoded into memory,
- * and immediately removed from the address bar and browser history via
- * history.replaceState. Trade-off (documented in docs/PRIVACY_LIMITATIONS.md):
- * refreshing the page after that point loses the secret — the visitor must
- * reopen the original link. In exchange, the full link never sits in
- * this tab's history entry. The fragment is never sent to any server:
- * every API call in this file uses only the public claim id.
+ * SECRET HANDLING: the fragment (the bearer private seed) is read once on
+ * mount, decoded into memory, and immediately removed from the address bar
+ * and browser history via history.replaceState. Refreshing afterwards loses
+ * the seed from this tab — the visitor must reopen the original link. The
+ * seed never enters any transaction or request: claiming publishes only an
+ * Ed25519 SIGNATURE over a message that pins this claim and the chosen
+ * recipient, so observers (including RPCs) cannot redirect the claim.
  */
 export default function ClaimPage({ params }: { params: Promise<{ claimId: string }> }) {
   const { claimId } = use(params);
@@ -108,17 +112,16 @@ function ClaimBody({
 
   const expired = status.expiresAt !== 0 && status.expiresAt * 1000 < Date.now();
 
-  // Local integrity check: does this secret actually belong to this claim id?
-  const [secretMatches, setSecretMatches] = useState<boolean | null>(null);
-  const [commitment, setCommitment] = useState<Commitment | null>(null);
-  useEffect(() => {
-    if (!secret || !config) return;
-    void (async () => {
-      const c = await createCommitment(secret);
-      const [pda] = deriveClaimPda(c, new PublicKey(config.programId));
-      setCommitment(c);
-      setSecretMatches(pda.toBase58() === claimId);
-    })();
+  // Local integrity check: does this seed actually belong to this claim id?
+  const secretMatches = useMemo(() => {
+    if (!secret || !config) return null;
+    try {
+      const bearer = deriveBearerPubkey(secret);
+      const [pda] = deriveClaimPda(bearer, new PublicKey(config.programId));
+      return pda.toBase58() === claimId;
+    } catch {
+      return false;
+    }
   }, [secret, config, claimId]);
 
   const destination = useMemo(() => {
@@ -133,34 +136,58 @@ function ClaimBody({
 
   const claim = useMutation({
     mutationFn: async () => {
-      if (!secret || !commitment || !config || !destination) throw new Error("not ready");
+      if (!secret || !config || !destination) throw new Error("not ready");
       const programId = new PublicKey(config.programId);
+      const client = new GhostLinksClient({
+        connection,
+        programId,
+        network: config.network,
+      });
 
-      const tx = new Transaction();
+      let tx: Transaction;
       if (status.isNativeSol) {
-        tx.add(
-          claimSolInstruction({ programId, commitment, secret, recipient: destination }),
-        );
+        tx = await client.buildClaimSolTransaction({
+          secret,
+          recipient: destination,
+          feePayer: wallet.publicKey ?? undefined,
+        });
       } else {
-        const mint = new PublicKey(status.assetMint);
-        const ata = getAssociatedTokenAddressSync(mint, destination, true);
         if (!wallet.publicKey) {
           throw new Error("token claims require a connected wallet in this version");
         }
-        tx.add(
+        const mint = new PublicKey(status.assetMint);
+        const ata = getAssociatedTokenAddressSync(mint, destination, true);
+        const bearer = deriveBearerPubkey(secret);
+        const [claimPda] = deriveClaimPda(bearer, programId);
+        const [onChain, chainConfig] = await Promise.all([
+          client.getClaim(claimPda),
+          client.getConfig(),
+        ]);
+        if (!onChain) throw new Error("claim is no longer live on chain");
+        // The signed message binds the OWNER of the destination token account.
+        const message = buildClaimMessage({
+          genesisHash: chainConfig.genesisHash,
+          programId,
+          claimPda,
+          recipient: destination,
+          nonce: onChain.nonce,
+          expiresAt: onChain.expiresAt,
+        });
+        const signature = signClaimMessage(secret, message);
+        tx = new Transaction().add(
           createAssociatedTokenAccountIdempotentInstruction(
             wallet.publicKey,
             ata,
             destination,
             mint,
           ),
+          ed25519VerifyInstruction({ bearerPubkey: bearer, message, signature }),
           claimSplInstruction({
             programId,
-            commitment,
-            secret,
+            bearerPubkey: bearer,
             mint,
             recipientTokenAccount: ata,
-            creator: new PublicKey(status.creator),
+            creator: onChain.creator,
           }),
         );
       }
@@ -175,7 +202,8 @@ function ClaimBody({
         tx.feePayer = wallet.publicKey;
         signature = await wallet.sendTransaction(tx, connection);
       } else if (config.sponsoredClaimsEnabled && config.relayerPubkey && status.isNativeSol) {
-        // Walletless claim: the relayer pays the network fee only.
+        // Walletless claim: the relayer pays the network fee only. The
+        // transaction carries a signature, never the bearer seed.
         tx.feePayer = new PublicKey(config.relayerPubkey);
         const serialized = tx
           .serialize({ requireAllSignatures: false, verifySignatures: false })
@@ -227,6 +255,15 @@ function ClaimBody({
   if (status.status === "refunded") {
     return <Notice tone="info">This Ghost Link was refunded to its creator after expiry.</Notice>;
   }
+  if (status.status === "unknown") {
+    return (
+      <Notice tone="info">
+        This Ghost Link has been settled (claimed or refunded) and its escrow account is
+        closed. Check the transaction history of the escrow address in an explorer for
+        details.
+      </Notice>
+    );
+  }
   if (expired) {
     return (
       <Notice tone="warn">
@@ -244,7 +281,6 @@ function ClaimBody({
     );
   }
   if (secretMatches === false) {
-    // No oracle: identical wording regardless of "how wrong" the secret is.
     return (
       <Notice tone="danger">
         This link’s secret does not belong to this claim. Ask the sender for the exact
@@ -260,7 +296,7 @@ function ClaimBody({
         <SummaryRow k="Amount" v={formatAmount(status.amountRaw, status.tokenDecimals, status.tokenSymbol)} strong />
         <SummaryRow k="Asset" v={status.isNativeSol ? "Native SOL" : `SPL token · ${shortAddress(status.assetMint)}`} />
         <SummaryRow k="Created" v={formatUnix(status.createdAt)} />
-        <SummaryRow k="Expiration" v={status.expiresAt ? `${formatUnix(status.expiresAt)} (${relativeExpiry(status.expiresAt)})` : "Never expires"} />
+        <SummaryRow k="Expiration" v={`${formatUnix(status.expiresAt)} (${relativeExpiry(status.expiresAt)})`} />
         <SummaryRow k="Network" v={status.network} />
       </div>
 
@@ -301,10 +337,11 @@ function ClaimBody({
         <div className="rounded-xl border border-border bg-surface p-4 text-[12.5px] text-ink-dim">
           <p className="mb-1 font-medium text-ink">Transaction to be submitted</p>
           <p>
+            Ed25519 authorization (signed locally by this link’s bearer key, bound to{" "}
+            <span className="font-mono">{shortAddress(destination.toBase58())}</span>) +
             ghost_links::{status.isNativeSol ? "claim_sol" : "claim_spl"} → sends{" "}
             {formatAmount(status.amountRaw, status.tokenDecimals, status.tokenSymbol)} from escrow{" "}
-            <span className="font-mono">{shortAddress(claimId)}</span> to{" "}
-            <span className="font-mono">{shortAddress(destination.toBase58())}</span>.
+            <span className="font-mono">{shortAddress(claimId)}</span>.
             {wallet.connected
               ? " Your wallet pays the network fee (≈ 0.000005 SOL)."
               : " Network fee sponsored by the service relayer."}

@@ -6,10 +6,6 @@ export const solanaAddress = z
   .string()
   .regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "invalid Solana address");
 
-export const commitmentHex = z
-  .string()
-  .regex(/^[0-9a-f]{64}$/, "commitment must be 32 bytes of lowercase hex");
-
 export const network = z.enum(["localnet", "devnet", "mainnet-beta"]);
 
 export const expirationOptionId = z.enum(
@@ -26,8 +22,9 @@ export const u64String = z.string().regex(/^\d{1,20}$/).refine((s) => {
 }, "value exceeds u64");
 
 // ── API payloads ──────────────────────────────────────────────────────────────
-// NOTE: no schema anywhere accepts a raw or encoded secret. That is by design;
-// see docs/SECURITY_MODEL.md.
+// NOTE: no schema anywhere accepts a bearer private seed. Only the PUBLIC
+// bearer key transits the API. Schemas are strict: unknown fields (e.g. a
+// smuggled secret) are rejected. See docs/SECURITY_MODEL.md.
 
 export const prepareClaimRequest = z.strictObject({
   network,
@@ -35,17 +32,17 @@ export const prepareClaimRequest = z.strictObject({
   amountRaw: u64String,
   expiration: expirationOptionId,
   creator: solanaAddress,
-  commitment: commitmentHex,
+  bearerPubkey: solanaAddress,
 });
 
 export const registerClaimRequest = z.strictObject({
   network,
   publicId: solanaAddress, // claim PDA address
-  commitment: commitmentHex,
+  bearerPubkey: solanaAddress,
   creator: solanaAddress,
   assetMint: solanaAddress,
   amountRaw: u64String,
-  expiresAt: z.number().int().min(0),
+  expiresAt: z.number().int().positive(),
   creationSignature: z.string().min(64).max(120),
 });
 
@@ -59,7 +56,7 @@ export const confirmTransactionRequest = z.strictObject({
 export const claimStatusResponse = z.object({
   publicId: solanaAddress,
   network,
-  status: z.enum(["created", "claimed", "refunded", "cancelled", "unknown"]),
+  status: z.enum(["created", "claimed", "refunded", "unknown"]),
   assetMint: solanaAddress,
   amountRaw: u64String,
   tokenDecimals: z.number().int().min(0).max(18),
@@ -89,6 +86,7 @@ export const publicConfigResponse = z.object({
   feeRecipient: solanaAddress.nullable(),
   minSolLamports: u64String,
   maxSolLamports: u64String,
+  maxClaimLifetimeSeconds: z.number().int().positive(),
   sponsoredClaimsEnabled: z.boolean(),
   explorerUrl: z.string().url(),
 });

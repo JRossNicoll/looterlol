@@ -1,5 +1,6 @@
 import {
   ComputeBudgetProgram,
+  Ed25519Program,
   Keypair,
   PublicKey,
   Transaction,
@@ -15,12 +16,10 @@ import { getConnection, programId } from "./solana";
  * escrow. It refuses to sign anything except a transaction that matches the
  * strict claim template below.
  *
- * Privacy note (documented in docs/SECURITY_MODEL.md): a sponsored claim
- * transaction necessarily contains the claim secret in its instruction data
- * (the secret is being spent and becomes public on-chain moments later). The
- * relayer verifies the transaction structurally, never extracts, stores or
- * logs the secret bytes, and the endpoint disables request-body logging. The
- * default wallet-paid flow never sends the secret to any server.
+ * Under the signature-bound claim scheme the sponsored transaction contains
+ * only an Ed25519 SIGNATURE by the bearer key — never the bearer seed — so
+ * the relayer (like the chain itself) learns nothing that could redirect the
+ * claim to a different recipient.
  */
 
 const COMPUTE_BUDGET_PROGRAM_ID = ComputeBudgetProgram.programId;
@@ -68,8 +67,12 @@ export interface TemplateCheck {
 
 /**
  * A sponsorable transaction must be exactly:
- *   [optional ComputeBudget::setComputeUnitLimit] + one ghost_links claim ix
- * with the relayer as fee payer and no other required signatures.
+ *   [optional ComputeBudget::setComputeUnitLimit]
+ *   + the native Ed25519 signature-verification instruction
+ *   + one ghost_links claim instruction (immediately after the ed25519 ix)
+ * with the relayer as fee payer and no other required signatures. The
+ * program itself re-verifies the ed25519 binding on-chain; this template
+ * check just refuses to spend fees on anything else.
  */
 export function verifyClaimTemplate(
   tx: Transaction,
@@ -77,19 +80,28 @@ export function verifyClaimTemplate(
   relayerPubkey: PublicKey,
 ): TemplateCheck {
   const ixs = tx.instructions;
-  if (ixs.length < 1 || ixs.length > 2) return { ok: false, reason: "instruction count" };
+  if (ixs.length < 2 || ixs.length > 3) return { ok: false, reason: "instruction count" };
 
-  let claimIx = ixs[0]!;
-  if (ixs.length === 2) {
+  let cursor = 0;
+  if (ixs.length === 3) {
     const budget = ixs[0]!;
     if (!budget.programId.equals(COMPUTE_BUDGET_PROGRAM_ID)) {
       return { ok: false, reason: "first instruction must be compute budget" };
     }
     // setComputeUnitLimit discriminator = 2
     if (budget.data[0] !== 2) return { ok: false, reason: "disallowed compute budget op" };
-    claimIx = ixs[1]!;
+    cursor = 1;
   }
 
+  const edIx = ixs[cursor]!;
+  if (!edIx.programId.equals(Ed25519Program.programId)) {
+    return { ok: false, reason: "missing ed25519 verification instruction" };
+  }
+  if (edIx.keys.length !== 0 || edIx.data[0] !== 1) {
+    return { ok: false, reason: "malformed ed25519 instruction" };
+  }
+
+  const claimIx = ixs[cursor + 1]!;
   if (!claimIx.programId.equals(programId())) {
     return { ok: false, reason: "wrong program id" };
   }
@@ -97,11 +109,11 @@ export function verifyClaimTemplate(
   const isSol = disc.equals(Buffer.from(IX.claimSol));
   const isSpl = disc.equals(Buffer.from(IX.claimSpl));
   if (!isSol && !isSpl) return { ok: false, reason: "not a claim instruction" };
-  if (claimIx.data.length !== 8 + 32) return { ok: false, reason: "bad instruction data length" };
+  if (claimIx.data.length !== 8) return { ok: false, reason: "bad instruction data length" };
 
-  const expectedAccounts = isSol ? 2 : 6;
+  const expectedAccounts = isSol ? 5 : 8;
   if (claimIx.keys.length !== expectedAccounts) return { ok: false, reason: "bad account count" };
-  const claimAccount = claimIx.keys[0]!;
+  const claimAccount = claimIx.keys[1]!;
   if (claimAccount.pubkey.toBase58() !== expectedClaimPda) {
     return { ok: false, reason: "claim account mismatch" };
   }

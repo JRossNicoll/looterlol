@@ -25,7 +25,7 @@ export const claims = pgTable(
     network: text("network").notNull(),
     programId: text("program_id").notNull(),
     pdaAddress: text("pda_address").notNull(),
-    commitment: text("commitment").notNull(), // 64-char hex
+    bearerPubkey: text("bearer_pubkey").notNull(), // base58 ed25519 public key
     creatorAddress: text("creator_address").notNull(),
     assetMint: text("asset_mint").notNull(),
     amountRaw: bigint("amount_raw", { mode: "bigint" }).notNull(),
@@ -33,7 +33,7 @@ export const claims = pgTable(
     createdAtChain: bigint("created_at_chain", { mode: "bigint" }).notNull(),
     expiresAtChain: bigint("expires_at_chain", { mode: "bigint" }).notNull(),
     status: text("status", {
-      enum: ["created", "claimed", "refunded", "cancelled"],
+      enum: ["created", "claimed", "refunded"],
     }).notNull(),
     creationSignature: text("creation_signature").notNull(),
     claimSignature: text("claim_signature"),
@@ -42,7 +42,7 @@ export const claims = pgTable(
     lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
   },
   (t) => [
-    uniqueIndex("claims_commitment_unique").on(t.network, t.commitment),
+    uniqueIndex("claims_bearer_unique").on(t.network, t.bearerPubkey),
     uniqueIndex("claims_pda_unique").on(t.network, t.pdaAddress),
     uniqueIndex("claims_creation_sig_unique").on(t.creationSignature),
     index("claims_creator_idx").on(t.network, t.creatorAddress),

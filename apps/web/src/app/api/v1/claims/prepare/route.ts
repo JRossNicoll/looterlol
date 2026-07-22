@@ -2,10 +2,8 @@ import { PublicKey } from "@solana/web3.js";
 import {
   EXPIRATION_OPTIONS,
   NATIVE_SOL_SENTINEL,
-  fromHex,
   prepareClaimRequest,
   protocolFee,
-  type Commitment,
 } from "@ghost-links/shared";
 import { deriveClaimPda } from "@ghost-links/sdk";
 import { apiError, json, parseBody, withApiGuard } from "@/lib/api";
@@ -15,13 +13,14 @@ import { findToken } from "@/lib/tokens";
 
 /**
  * Provides transaction-building metadata: fee quote, recent blockhash,
- * expected PDA, constraints. Receives the COMMITMENT only — the schema is
- * strict and rejects any payload carrying extra fields such as a secret.
+ * expected PDA, constraints. Receives the bearer PUBLIC key only — the
+ * schema is strict and rejects any payload carrying extra fields such as a
+ * private seed.
  */
 export const POST = withApiGuard("claims-prepare", 30, async (req) => {
   const body = await parseBody(req, prepareClaimRequest);
   if (!body.ok) return body.response;
-  const { asset, amountRaw, expiration, commitment } = body.data;
+  const { asset, amountRaw, expiration, bearerPubkey } = body.data;
   const e = env();
 
   const mint = asset === "SOL" ? NATIVE_SOL_SENTINEL : asset;
@@ -37,11 +36,19 @@ export const POST = withApiGuard("claims-prepare", 30, async (req) => {
 
   const option = EXPIRATION_OPTIONS.find((o) => o.id === expiration);
   if (!option) return apiError(400, "invalid expiration option");
-  const expiresAt =
-    option.seconds === null ? 0 : Math.floor(Date.now() / 1000) + option.seconds;
+  if (option.seconds > e.GHOST_LINK_MAX_CLAIM_LIFETIME_SECONDS) {
+    return apiError(400, "expiration exceeds the protocol maximum");
+  }
+  const expiresAt = Math.floor(Date.now() / 1000) + option.seconds;
 
   const fee = protocolFee(amount, e.GHOST_LINK_PROTOCOL_FEE_BPS);
-  const [pda] = deriveClaimPda(fromHex(commitment) as Commitment, programId());
+  let bearer: PublicKey;
+  try {
+    bearer = new PublicKey(bearerPubkey);
+  } catch {
+    return apiError(400, "invalid bearer public key");
+  }
+  const [pda] = deriveClaimPda(bearer, programId());
   const { blockhash, lastValidBlockHeight } =
     await getConnection().getLatestBlockhash("confirmed");
 
@@ -54,14 +61,9 @@ export const POST = withApiGuard("claims-prepare", 30, async (req) => {
     totalDebit: (amount + fee).toString(),
     feeRecipient: e.GHOST_LINK_FEE_RECIPIENT || null,
     expiresAt,
+    maxClaimLifetimeSeconds: e.GHOST_LINK_MAX_CLAIM_LIFETIME_SECONDS,
     blockhash,
     lastValidBlockHeight,
     token,
   });
 });
-
-// Explicitly document that this endpoint never accepts secrets: any attempt
-// to POST one is rejected by the strict schema above (see shared/schemas.ts).
-export function OPTIONS(): Response {
-  return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
-}

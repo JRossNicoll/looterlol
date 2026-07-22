@@ -20,6 +20,12 @@ const serverSchema = z.object({
   GHOST_LINK_MIN_SOL_LAMPORTS: z.coerce.bigint().positive().default(1_000_000n),
   GHOST_LINK_MAX_SOL_LAMPORTS: z.coerce.bigint().positive().default(100_000_000_000n),
   GHOST_LINK_FEE_RECIPIENT: z.string().default(""),
+  GHOST_LINK_MAX_CLAIM_LIFETIME_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(366 * 24 * 3600)
+    .default(2_592_000),
   SUPPORTED_SPL_TOKENS: z.string().default(""),
   ENABLE_SPONSORED_CLAIMS: z
     .string()

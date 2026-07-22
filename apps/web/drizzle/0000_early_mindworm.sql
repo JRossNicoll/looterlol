@@ -4,7 +4,7 @@ CREATE TABLE "claims" (
 	"network" text NOT NULL,
 	"program_id" text NOT NULL,
 	"pda_address" text NOT NULL,
-	"commitment" text NOT NULL,
+	"bearer_pubkey" text NOT NULL,
 	"creator_address" text NOT NULL,
 	"asset_mint" text NOT NULL,
 	"amount_raw" bigint NOT NULL,
@@ -40,7 +40,7 @@ CREATE TABLE "supported_tokens" (
 	CONSTRAINT "supported_tokens_network_mint_pk" PRIMARY KEY("network","mint")
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX "claims_commitment_unique" ON "claims" USING btree ("network","commitment");--> statement-breakpoint
+CREATE UNIQUE INDEX "claims_bearer_unique" ON "claims" USING btree ("network","bearer_pubkey");--> statement-breakpoint
 CREATE UNIQUE INDEX "claims_pda_unique" ON "claims" USING btree ("network","pda_address");--> statement-breakpoint
 CREATE UNIQUE INDEX "claims_creation_sig_unique" ON "claims" USING btree ("creation_signature");--> statement-breakpoint
 CREATE INDEX "claims_creator_idx" ON "claims" USING btree ("network","creator_address");--> statement-breakpoint

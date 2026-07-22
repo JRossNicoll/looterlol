@@ -1,5 +1,4 @@
 import { PublicKey } from "@solana/web3.js";
-import { ClaimStatus } from "@ghost-links/shared";
 import { ByteReader } from "./codec.js";
 import { ACCOUNT } from "./discriminators.js";
 
@@ -7,14 +6,12 @@ export interface GhostClaimAccount {
   version: number;
   creator: PublicKey;
   assetMint: PublicKey;
-  commitment: Uint8Array;
+  bearerPubkey: PublicKey;
+  nonce: bigint;
   amount: bigint;
   protocolFee: bigint;
   createdAt: bigint;
   expiresAt: bigint;
-  claimedAt: bigint;
-  refundedAt: bigint;
-  status: ClaimStatus;
   bump: number;
 }
 
@@ -24,6 +21,8 @@ export interface ProtocolConfigAccount {
   protocolFeeBps: number;
   minSolLamports: bigint;
   maxSolLamports: bigint;
+  maxClaimLifetimeSeconds: bigint;
+  genesisHash: Uint8Array;
   paused: boolean;
   supportedMints: PublicKey[];
   bump: number;
@@ -40,32 +39,17 @@ function checkDiscriminator(data: Uint8Array, expected: Uint8Array, name: string
 
 export function decodeGhostClaim(data: Uint8Array): GhostClaimAccount {
   const r = checkDiscriminator(data, ACCOUNT.ghostClaim, "GhostClaim");
-  const version = r.u8();
-  const creator = new PublicKey(r.fixedBytes(32));
-  const assetMint = new PublicKey(r.fixedBytes(32));
-  const commitment = r.fixedBytes(32);
-  const amount = r.u64();
-  const protocolFee = r.u64();
-  const createdAt = r.i64();
-  const expiresAt = r.i64();
-  const claimedAt = r.i64();
-  const refundedAt = r.i64();
-  const statusByte = r.u8();
-  if (statusByte > ClaimStatus.Cancelled) throw new Error("unknown claim status");
-  const bump = r.u8();
   return {
-    version,
-    creator,
-    assetMint,
-    commitment,
-    amount,
-    protocolFee,
-    createdAt,
-    expiresAt,
-    claimedAt,
-    refundedAt,
-    status: statusByte as ClaimStatus,
-    bump,
+    version: r.u8(),
+    creator: new PublicKey(r.fixedBytes(32)),
+    assetMint: new PublicKey(r.fixedBytes(32)),
+    bearerPubkey: new PublicKey(r.fixedBytes(32)),
+    nonce: r.u64(),
+    amount: r.u64(),
+    protocolFee: r.u64(),
+    createdAt: r.i64(),
+    expiresAt: r.i64(),
+    bump: r.u8(),
   };
 }
 
@@ -76,6 +60,8 @@ export function decodeProtocolConfig(data: Uint8Array): ProtocolConfigAccount {
   const protocolFeeBps = r.u16();
   const minSolLamports = r.u64();
   const maxSolLamports = r.u64();
+  const maxClaimLifetimeSeconds = r.i64();
+  const genesisHash = r.fixedBytes(32);
   const paused = r.bool();
   const count = r.u32();
   if (count > 16) throw new Error("supported mint list too long");
@@ -88,6 +74,8 @@ export function decodeProtocolConfig(data: Uint8Array): ProtocolConfigAccount {
     protocolFeeBps,
     minSolLamports,
     maxSolLamports,
+    maxClaimLifetimeSeconds,
+    genesisHash,
     paused,
     supportedMints,
     bump,
