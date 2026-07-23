@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { fromBase64Url, toBase64Url } from "@ghost-links/shared";
 import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { InlineAlert } from "@/components/ghost-links/inline-alert";
 import { api } from "@/lib/client-api";
 import { createInboxAuthorization } from "@/lib/inbox/client-auth";
@@ -170,6 +171,7 @@ export default function ManageInboxPage() {
   return (
     <PageContainer>
       <PageHeader title="Manage Looter Inbox" description="Everything below is reconstructed from encrypted state in this browser plus public Solana verification." />
+      <FlowStatusBanner />
       <div className="space-y-6">
       {!keys.length ? <InlineAlert tone="warning" title="No local Inbox key">Create an Inbox here or import an encrypted recovery file. The server cannot return a recipient-specific payment list.</InlineAlert> : null}
       {latest ? (

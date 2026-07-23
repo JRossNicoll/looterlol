@@ -18,6 +18,9 @@ export interface PublicConfig {
   explorerUrl: string;
   relayerPubkey: string | null;
   genesisHash: string;
+  /** Whether the server could reach the Solana RPC when config was served. */
+  rpcHealthy: boolean;
+  availability: "ok" | "degraded";
 }
 
 export interface TokenInfoDto {

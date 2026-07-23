@@ -26,6 +26,8 @@ function configJson() {
     sponsoredClaimsEnabled: false,
     explorerUrl: "https://explorer.solana.com",
     relayerPubkey: null,
+        rpcHealthy: true,
+        availability: "ok",
   };
 }
 
@@ -81,47 +83,47 @@ test("capture screenshots", async ({ page }, testInfo) => {
   // Home — desktop + mobile
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("home-desktop");
   await page.setViewportSize(MOBILE);
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("home-mobile");
 
   // Create — desktop + mobile (configure step, wallet-less)
   await page.setViewportSize(DESKTOP);
   await page.goto("/create");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("create-desktop");
   await page.setViewportSize(MOBILE);
   await page.goto("/create");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("create-mobile");
 
   // Valid claim
   await page.setViewportSize(DESKTOP);
   await page.goto(`/claim/${CLAIM_ID}#${SECRET}`);
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.waitForTimeout(300);
   await shot("claim-valid");
 
   // Expired claim
   await mock(page, { expiresAt: Math.floor(Date.now() / 1000) - 60 });
   await page.goto(`/claim/${CLAIM_ID}#${SECRET}`);
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("claim-expired");
 
   // Docs + security
   await page.goto("/docs");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("docs-desktop");
   await page.goto("/security");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await shot("security-desktop");
 
   // Design preview gallery (creation success, dashboard, refund dialog states)
   await page.goto("/design-preview");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await page.waitForTimeout(300);
   await shot("design-preview-gallery");
 });

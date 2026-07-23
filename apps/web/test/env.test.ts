@@ -75,3 +75,96 @@ describe("production environment gates", () => {
     ).toThrow(/not implemented/i);
   });
 });
+
+const DEVNET_PROGRAM = "FCqys5M6ZqYg7Ff3uEdCgkjYgSoMVB8mZSBFPji297dc";
+
+function devnetProdEnv(overrides: Record<string, string> = {}): Record<string, string> {
+  return {
+    NODE_ENV: "production",
+    NEXT_PUBLIC_SOLANA_NETWORK: "devnet",
+    NEXT_PUBLIC_SOLANA_RPC_URL: "https://api.devnet.solana.com",
+    SOLANA_WS_URL: "wss://api.devnet.solana.com",
+    NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID: DEVNET_PROGRAM,
+    NEXT_PUBLIC_APP_URL: "https://looter.lol",
+    ...overrides,
+  };
+}
+
+describe("production devnet-only enforcement", () => {
+  it("accepts a devnet public production configuration", () => {
+    const value = parseEnv(devnetProdEnv());
+    expect(value.NEXT_PUBLIC_SOLANA_NETWORK).toBe("devnet");
+    expect(value.NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID).toBe(DEVNET_PROGRAM);
+  });
+
+  it("rejects a production deployment on the localnet network", () => {
+    expect(() => parseEnv(devnetProdEnv({ NEXT_PUBLIC_SOLANA_NETWORK: "localnet" }))).toThrow(
+      /local-only Solana RPC/i,
+    );
+  });
+
+  it("rejects a production deployment with a loopback RPC", () => {
+    for (const rpc of [
+      "http://127.0.0.1:8899",
+      "http://localhost:8899",
+      "https://0.0.0.0:8899",
+    ]) {
+      expect(() => parseEnv(devnetProdEnv({ NEXT_PUBLIC_SOLANA_RPC_URL: rpc }))).toThrow(
+        /local-only Solana RPC/i,
+      );
+    }
+  });
+
+  it("rejects a production deployment with a loopback websocket RPC", () => {
+    for (const ws of ["ws://127.0.0.1:8900", "ws://localhost:8900"]) {
+      expect(() => parseEnv(devnetProdEnv({ SOLANA_WS_URL: ws }))).toThrow(/local-only Solana RPC/i);
+    }
+  });
+
+  it("rejects the localnet dev program id in non-mainnet production", () => {
+    expect(() =>
+      parseEnv(devnetProdEnv({ NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID: "3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy" })),
+    ).toThrow(/deployed devnet program id/i);
+  });
+
+  it("still allows localnet + loopback for non-production (local dev and tests)", () => {
+    const value = parseEnv({
+      NODE_ENV: "development",
+      NEXT_PUBLIC_SOLANA_NETWORK: "localnet",
+      NEXT_PUBLIC_SOLANA_RPC_URL: "http://127.0.0.1:8899",
+    });
+    expect(value.NEXT_PUBLIC_SOLANA_NETWORK).toBe("localnet");
+  });
+
+  it("allows localnet under `next start` on a localhost origin (the Playwright scenario)", () => {
+    // Production build served locally (NODE_ENV=production) but NOT a public
+    // origin — the guard must not fire, so automated tests keep working.
+    const value = parseEnv({
+      NODE_ENV: "production",
+      NEXT_PUBLIC_SOLANA_NETWORK: "localnet",
+      NEXT_PUBLIC_SOLANA_RPC_URL: "http://127.0.0.1:8899",
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+    });
+    expect(value.NEXT_PUBLIC_SOLANA_NETWORK).toBe("localnet");
+  });
+
+  it("skips the runtime guard during the production build phase", () => {
+    const original = process.env.NEXT_PHASE;
+    process.env.NEXT_PHASE = "phase-production-build";
+    try {
+      // A build with localnet defaults must not throw (NEXT_PUBLIC_* are
+      // inlined from whatever env the build runs with; runtime enforces).
+      const value = parseEnv({ NODE_ENV: "production", NEXT_PUBLIC_SOLANA_NETWORK: "localnet" });
+      expect(value.NEXT_PUBLIC_SOLANA_NETWORK).toBe("localnet");
+    } finally {
+      if (original === undefined) delete process.env.NEXT_PHASE;
+      else process.env.NEXT_PHASE = original;
+    }
+  });
+
+  it("still blocks mainnet without the external release gates", () => {
+    expect(() =>
+      parseEnv({ NODE_ENV: "production", NEXT_PUBLIC_SOLANA_NETWORK: "mainnet-beta" }),
+    ).toThrow(/mainnet|release checklist|local-only Solana RPC/i);
+  });
+});

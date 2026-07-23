@@ -8,18 +8,26 @@ import { logger } from "@/lib/logger";
 export const GET = withApiGuard("config", 120, async () => {
   const e = env();
 
-  // The genesis hash is only needed by the Inbox feature. Fetching it must
-  // never take down the whole public config (which the create/claim/dashboard
-  // pages all depend on): if the RPC is unreachable — e.g. a localnet URL on a
-  // deployed host — degrade to an empty string instead of a 500.
+  // The genesis hash is only needed by the Inbox feature, and the RPC probe
+  // doubles as a health check. Fetching it must never take down the whole
+  // public config (which the create/claim/dashboard pages all depend on): if
+  // the RPC is unreachable, degrade instead of 500-ing, and report the
+  // degraded state explicitly rather than pretending everything is healthy.
   let genesisHash = "";
+  let rpcHealthy = false;
   try {
     genesisHash = await getConnection().getGenesisHash();
+    rpcHealthy = true;
   } catch (error) {
-    logger.warn({ err: String(error) }, "config: genesis hash unavailable (RPC unreachable)");
+    logger.warn({ err: String(error) }, "config: Solana RPC unreachable (degraded)");
   }
 
-  const body: PublicConfigResponse & { relayerPubkey: string | null; genesisHash: string } = {
+  const body: PublicConfigResponse & {
+    relayerPubkey: string | null;
+    genesisHash: string;
+    rpcHealthy: boolean;
+    availability: "ok" | "degraded";
+  } = {
     network: e.NEXT_PUBLIC_SOLANA_NETWORK,
     programId: e.NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID,
     protocolFeeBps: e.GHOST_LINK_PROTOCOL_FEE_BPS,
@@ -33,6 +41,8 @@ export const GET = withApiGuard("config", 120, async () => {
       ? (relayerKeypair()?.publicKey.toBase58() ?? null)
       : null,
     genesisHash,
+    rpcHealthy,
+    availability: rpcHealthy ? "ok" : "degraded",
   };
   return json(body);
 });

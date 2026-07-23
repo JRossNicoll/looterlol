@@ -15,6 +15,7 @@ import {
   refundSplInstruction,
 } from "@ghost-links/sdk";
 import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { DashboardView, type DashboardTab } from "@/components/ghost-links/dashboard-view";
 import { InlineAlert } from "@/components/ghost-links/inline-alert";
 import { api, type WalletClaimDto } from "@/lib/client-api";
@@ -30,6 +31,7 @@ export default function DashboardPage() {
         title="Your Looter Links"
         description="Every link your wallet has created — watch claims land, reclaim expired funds, and export browser recovery data."
       />
+      <FlowStatusBanner />
       <DashboardController />
     </PageContainer>
   );

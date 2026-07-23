@@ -18,6 +18,7 @@ import {
 import type { ClaimSecret } from "@ghost-links/shared";
 import { GhostLinksClient } from "@ghost-links/sdk";
 import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { StepIndicator } from "@/components/ghost-links/step-indicator";
 import { TokenSelector } from "@/components/ghost-links/token-selector";
 import { AmountInput } from "@/components/ghost-links/amount-input";
@@ -64,6 +65,7 @@ export default function CreatePage() {
         title="Create a Looter Link"
         description="Escrow SOL or a supported token behind a one-time claim link. The link expires automatically and unclaimed funds return to you."
       />
+      <FlowStatusBanner />
       <CreateFlow />
     </PageContainer>
   );
@@ -199,9 +201,10 @@ function CreateFlow() {
     };
   }, [selected, parsed.raw, feeRaw, config, isSol, expiresAtLabel, wallet.publicKey]);
 
-  // The app config could not be loaded (e.g. the deployment points at an
-  // unreachable RPC). Surface this instead of a silently dead button.
-  const configUnavailable = configQuery.isError;
+  // The app config could not be loaded, or the server reported that its RPC is
+  // unreachable. Surface this instead of a silently dead button (or a
+  // misleading "insufficient balance" caused by unreadable balances).
+  const configUnavailable = configQuery.isError || config?.rpcHealthy === false;
 
   // ── Primary action state on the configure step ─────────────────────────────
   const configureState: PrimaryActionState = configUnavailable

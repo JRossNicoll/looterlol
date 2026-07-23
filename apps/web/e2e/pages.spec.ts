@@ -16,6 +16,8 @@ async function mockConfigAndTokens(page: Page) {
         sponsoredClaimsEnabled: false,
         explorerUrl: "https://explorer.solana.com",
         relayerPubkey: null,
+        rpcHealthy: true,
+        availability: "ok",
       },
     }),
   );
@@ -39,12 +41,28 @@ async function mockConfigAndTokens(page: Page) {
   );
 }
 
-test("home page renders honest copy and makes no anonymity claims", async ({ page }) => {
+test("home page renders honest copy and makes no anonymity or audit claims", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Send crypto with a link." })).toBeVisible();
   await expect(page.getByText(/not an anonymity mixer/i).first()).toBeVisible();
   const body = (await page.textContent("body")) ?? "";
+  // No anonymity claims.
   expect(body).not.toMatch(/untraceable|fully anonymous|invisible|unlinkable/i);
+  // No claim that the program is audited or production/mainnet ready.
+  expect(body).not.toMatch(
+    /audited-scope|audit-approved|is audited|been audited|fully audited|production-ready|mainnet-ready/i,
+  );
+  // The honest "Unaudited software" disclosure IS present (footer).
+  expect(body).toMatch(/unaudited/i);
+});
+
+test("DEVNET BETA banner is hidden on localnet builds (shown only on devnet)", async ({ page }) => {
+  await mockConfigAndTokens(page);
+  await page.goto("/create");
+  await expect(page.getByRole("heading", { name: "Create a Looter Link" })).toBeVisible();
+  // The test server builds with the localnet default, so the public devnet
+  // banner must not appear in local/automated runs.
+  await expect(page.getByText(/DEVNET BETA/i)).toHaveCount(0);
 });
 
 test("security headers are applied and claim pages are no-store", async ({ page }) => {

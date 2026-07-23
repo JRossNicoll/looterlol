@@ -48,6 +48,8 @@ async function mockApi(page: Page, fixture: Record<string, unknown>) {
         sponsoredClaimsEnabled: false,
         explorerUrl: "https://explorer.solana.com",
         relayerPubkey: null,
+        rpcHealthy: true,
+        availability: "ok",
       },
     }),
   );

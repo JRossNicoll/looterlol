@@ -5,6 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { toBase64Url } from "@ghost-links/shared";
 import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { InlineAlert } from "@/components/ghost-links/inline-alert";
 import { api } from "@/lib/client-api";
 import { createInboxAuthorization } from "@/lib/inbox/client-auth";
@@ -80,6 +81,7 @@ export default function CreateInboxPage() {
   return (
     <PageContainer width="narrow">
       <PageHeader title="Create a Looter Inbox" description="Generate a separate local encryption identity and bind its public key to a handle with your wallet signature." />
+      <FlowStatusBanner />
       {state === "done" ? (
         <div className="flex flex-col gap-4 rounded-lg border border-accent/30 bg-surface p-5">
           <h2 className="text-lg font-semibold">https://looter.lol/{handle}</h2>

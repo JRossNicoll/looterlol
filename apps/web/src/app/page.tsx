@@ -102,7 +102,7 @@ export default function HomePage() {
                 icon: Lock,
                 step: "01",
                 title: "Deposit",
-                body: "Fund an on-chain escrow with SOL or a supported token. The funds are controlled by the existing audited-scope Solana program — never by us.",
+                body: "Fund an on-chain escrow with SOL or a supported token. Funds are controlled by the on-chain Solana program, not by Looter.",
               },
               {
                 icon: Send,

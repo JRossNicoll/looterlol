@@ -93,6 +93,22 @@ function hasProtocol(value: string, protocols: string[]): boolean {
   }
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "0.0.0.0", "::1", "[::1]"]);
+
+/** True for any URL whose host resolves to the local machine. */
+export function isLoopbackUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const host = new URL(value).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    return LOOPBACK_HOSTS.has(host) || host === "::1" || host.endsWith(".localhost");
+  } catch {
+    return false;
+  }
+}
+
+const LOCAL_ONLY_RPC_MESSAGE =
+  "Production deployment is configured with a local-only Solana RPC. Configure devnet or complete the mainnet release gates.";
+
 const serverSchema = baseSchema.superRefine((value, ctx) => {
   if (!isOriginOnly(value.NEXT_PUBLIC_APP_URL)) {
     addIssue(ctx, "NEXT_PUBLIC_APP_URL", "must be an origin with no path, query, hash, or credentials");
@@ -114,6 +130,48 @@ const serverSchema = baseSchema.superRefine((value, ctx) => {
   }
   if (value.ENABLE_COMPLIANCE_SCREENING) {
     addIssue(ctx, "ENABLE_COMPLIANCE_SCREENING", "screening is not implemented; do not enable a no-op control");
+  }
+
+  // ── Production must target a real, reachable public cluster ────────────────
+  // A public deployment must never silently fall back to localnet or a
+  // loopback RPC. localnet and loopback addresses stay allowed for local
+  // development and automated tests (NODE_ENV !== "production").
+  //
+  // This is a RUNTIME guard on genuine PUBLIC deployments only. "Public" means
+  // the app is served from a public https origin (production Vercel sets
+  // NEXT_PUBLIC_APP_URL=https://looter.lol); local `next start` and the
+  // Playwright suite run with the http://localhost:3000 default and must keep
+  // working against localnet. It is also skipped during `next build`
+  // (NEXT_PHASE=phase-production-build). Vercel injects the real env at build
+  // and request time, and every API route calls env() per request, so a
+  // misconfigured localnet-in-production public deployment still fails clearly
+  // the moment it serves traffic.
+  const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+  const servesPublicOrigin =
+    hasProtocol(value.NEXT_PUBLIC_APP_URL, ["https:"]) &&
+    !isLoopbackUrl(value.NEXT_PUBLIC_APP_URL);
+  if (value.NODE_ENV === "production" && !isBuildPhase && servesPublicOrigin) {
+    if (value.NEXT_PUBLIC_SOLANA_NETWORK === "localnet") {
+      addIssue(ctx, "NEXT_PUBLIC_SOLANA_NETWORK", LOCAL_ONLY_RPC_MESSAGE);
+    }
+    if (isLoopbackUrl(value.NEXT_PUBLIC_SOLANA_RPC_URL)) {
+      addIssue(ctx, "NEXT_PUBLIC_SOLANA_RPC_URL", LOCAL_ONLY_RPC_MESSAGE);
+    }
+    if (value.SOLANA_WS_URL && isLoopbackUrl(value.SOLANA_WS_URL)) {
+      addIssue(ctx, "SOLANA_WS_URL", LOCAL_ONLY_RPC_MESSAGE);
+    }
+    // Non-mainnet production (the devnet public beta): the program id must be
+    // a real deployed cluster id, never the committed localnet dev key.
+    if (
+      value.NEXT_PUBLIC_SOLANA_NETWORK !== "mainnet-beta" &&
+      value.NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID === LOCALNET_PROGRAM_ID
+    ) {
+      addIssue(
+        ctx,
+        "NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID",
+        "must be the deployed devnet program id in production, not the localnet dev key",
+      );
+    }
   }
 
   if (value.NEXT_PUBLIC_SOLANA_NETWORK !== "mainnet-beta") return;

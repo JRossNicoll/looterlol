@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "pnpm --filter @ghost-links/shared build && pnpm --filter @ghost-links/sdk build && next build",
     "start": "next start",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",

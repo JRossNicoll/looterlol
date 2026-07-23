@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, KeyRound, Lock, ScanSearch, Wallet } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/ghost-links/page-container";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { InlineAlert } from "@/components/ghost-links/inline-alert";
 
 export default function InboxPage() {
@@ -10,6 +11,7 @@ export default function InboxPage() {
         title="One identity. A fresh encrypted payment for every send."
         description="Publish a reusable handle without publishing the wallet where you eventually receive funds."
       />
+      <FlowStatusBanner />
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2">
           {[

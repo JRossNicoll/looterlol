@@ -22,6 +22,7 @@ import {
 } from "@ghost-links/sdk";
 import { PageContainer } from "@/components/ghost-links/page-container";
 import { ClaimPanel, type ClaimDestinationMode } from "@/components/ghost-links/claim-panel";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { api, type ClaimStatusDto } from "@/lib/client-api";
 import { displayNetwork, explorerTxHref } from "@/lib/ghost-links/app-config";
 import type {
@@ -46,6 +47,7 @@ export default function ClaimPage({ params }: { params: Promise<{ claimId: strin
   const { claimId } = use(params);
   return (
     <PageContainer width="narrow">
+      <FlowStatusBanner />
       <ClaimController claimId={claimId} />
     </PageContainer>
   );
