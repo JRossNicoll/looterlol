@@ -25,7 +25,11 @@ import { getConnection, programId } from "./solana";
 const COMPUTE_BUDGET_PROGRAM_ID = ComputeBudgetProgram.programId;
 
 export function relayerKeypair(): Keypair | null {
-  const raw = env().RELAYER_LOCAL_KEYPAIR;
+  const runtime = env();
+  // Defense in depth: the schema already rejects local private keys in
+  // production, but this signing boundary independently refuses to load one.
+  if (runtime.NODE_ENV === "production") return null;
+  const raw = runtime.RELAYER_LOCAL_KEYPAIR;
   if (!raw) return null;
   try {
     // Local development only. Production must use a KMS signer; see

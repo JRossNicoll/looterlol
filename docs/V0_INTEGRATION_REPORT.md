@@ -1,7 +1,7 @@
 # v0 design integration — final report
 
 Integrated the `ghost-links-v0-design` (Tornado-inspired) frontend into the
-working Ghost Links application. Behavior, security, and on-chain logic are
+working Looter application. Behavior, security, and on-chain logic are
 unchanged; only the presentation layer was replaced.
 
 Restore point: git tag `pre-v0-integration` (commit `a7845c6`).

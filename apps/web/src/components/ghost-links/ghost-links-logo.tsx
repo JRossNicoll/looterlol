@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
 
 type GhostLinksLogoProps = {
@@ -5,33 +6,20 @@ type GhostLinksLogoProps = {
   size?: number
 }
 
-/**
- * Minimal geometric Ghost Links mark: a broken-link glyph inside a
- * rounded square — two chain segments that never quite touch.
- */
+/** The transparent Looter character mark. */
 export function GhostLinksLogo({ className, size = 24 }: GhostLinksLogoProps) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
+    <Image
+      src="/brand/looter-mark.png"
+      alt=""
+      width={512}
+      height={512}
       aria-hidden="true"
-      className={cn('shrink-0', className)}
-    >
-      <rect x="1" y="1" width="22" height="22" rx="5" className="fill-accent" />
-      <path
-        d="M9.5 14.5 8 16a2.75 2.75 0 0 1-3.9-3.9l2.4-2.4a2.75 2.75 0 0 1 3.9 0"
-        stroke="var(--accent-foreground)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="m14.5 9.5 1.5-1.5a2.75 2.75 0 0 1 3.9 3.9l-2.4 2.4a2.75 2.75 0 0 1-3.9 0"
-        stroke="var(--accent-foreground)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
+      style={{ width: size, height: size }}
+      className={cn(
+        'shrink-0 object-contain brightness-[1.55] saturate-[1.2] drop-shadow-[0_0_6px_rgba(125,255,155,0.6)]',
+        className,
+      )}
+    />
   )
 }

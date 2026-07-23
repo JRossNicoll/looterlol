@@ -1,7 +1,7 @@
 {
   "name": "@ghost-links/sdk",
   "version": "0.1.0",
-  "description": "TypeScript SDK for the Ghost Links non-custodial claim-link escrow on Solana",
+  "description": "TypeScript SDK used by Looter Links for non-custodial claim-link escrow on Solana",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

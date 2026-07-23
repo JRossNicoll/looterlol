@@ -2,10 +2,11 @@ import type { PublicConfigResponse } from "@ghost-links/shared";
 import { env } from "@/lib/env";
 import { json, withApiGuard } from "@/lib/api";
 import { relayerKeypair } from "@/lib/relayer";
+import { getConnection } from "@/lib/solana";
 
 export const GET = withApiGuard("config", 120, async () => {
   const e = env();
-  const body: PublicConfigResponse & { relayerPubkey: string | null } = {
+  const body: PublicConfigResponse & { relayerPubkey: string | null; genesisHash: string } = {
     network: e.NEXT_PUBLIC_SOLANA_NETWORK,
     programId: e.NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID,
     protocolFeeBps: e.GHOST_LINK_PROTOCOL_FEE_BPS,
@@ -18,6 +19,7 @@ export const GET = withApiGuard("config", 120, async () => {
     relayerPubkey: e.ENABLE_SPONSORED_CLAIMS
       ? (relayerKeypair()?.publicKey.toBase58() ?? null)
       : null,
+    genesisHash: await getConnection().getGenesisHash(),
   };
   return json(body);
 });

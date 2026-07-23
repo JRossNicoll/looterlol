@@ -30,8 +30,10 @@ export const POST = withApiGuard("claims-sponsor", 10, async (req) => {
   // Per-IP and per-claim limits on top of the route-level guard.
   const ip = clientIp(req);
   const perIp = await rateLimit(`sponsor-ip:${ip}`, e.RELAYER_PER_IP_PER_HOUR, 3600);
+  if (!perIp.available) return apiError(503, "sponsorship temporarily unavailable");
   if (!perIp.allowed) return apiError(429, "sponsorship limit reached for this address");
   const perClaim = await rateLimit(`sponsor-claim:${publicId}`, e.RELAYER_PER_CLAIM_ATTEMPTS, 3600);
+  if (!perClaim.available) return apiError(503, "sponsorship temporarily unavailable");
   if (!perClaim.allowed) return apiError(429, "too many attempts for this claim");
 
   // The claim must be live (settled claims are closed on-chain) and not

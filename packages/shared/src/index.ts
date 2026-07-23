@@ -5,3 +5,4 @@ export * from "./commitment.js";
 export * from "./fees.js";
 export * from "./amounts.js";
 export * from "./schemas.js";
+export * from "./branding.js";

@@ -44,13 +44,19 @@ USDC mint in `SUPPORTED_SPL_TOKENS`.
 3. Deploy with a funded deployer, then **immediately** transfer upgrade
    authority to the multisig:
    `solana program set-upgrade-authority <PROGRAM_ID> --new-upgrade-authority <MULTISIG>`.
-4. Initialize config with the multisig as admin and a treasury fee recipient.
-   `init:config` pins the mainnet **genesis hash** into the config account;
+4. Have the multisig vault execute the SDK's `initializeConfigInstruction`
+   directly so the config admin is the multisig from the first transaction.
+   Do **not** run `init:config` with a hot key on mainnet. Initialization pins
+   the mainnet **genesis hash** into the config account;
    verify it matches `solana genesis-hash` for mainnet-beta. This value is
    immutable and anchors cross-network replay protection for claims.
 5. Verify: `solana program show <PROGRAM_ID>` must list the multisig as
    authority. The web UI displays the program id; cross-check explorers.
-6. Consider burning the upgrade authority once the program is stable.
+6. Populate every `MAINNET_*` release-evidence variable and run
+   `pnpm preflight:mainnet`. It verifies the reviewed commit, program artifact,
+   cluster, authorities, config, and mint allowlist against live mainnet state.
+7. Consider burning the upgrade authority once the program is stable (this
+   requires a corresponding immutable-authority preflight policy change).
 
 The upgrade authority is the strongest trust assumption in the system
 (see THREAT_MODEL.md #12). It must never be a hot wallet in production.
@@ -68,8 +74,10 @@ pnpm --filter @ghost-links/web start
 
 - Run `pnpm db:migrate` against the production PostgreSQL before first boot.
 - Run the indexer (`pnpm indexer`) as one singleton worker process.
-- Set `REDIS_URL` in any multi-instance deployment (rate limits must be
-  shared).
+- Set `REDIS_URL`; mainnet API routes fail closed with 503 when distributed
+  rate limiting is unavailable.
+- Set `CLIENT_IP_HEADER` to the one header your edge proxy overwrites. Never
+  expose the app directly while trusting a client-supplied forwarding header.
 - Configure `SENTRY_DSN`, `LOG_LEVEL=info`.
 
 ## Relayer key management (production)
@@ -82,6 +90,9 @@ non-exportable, fund the fee wallet with a small float, alert on balance
 drops, and rate-limit at the edge in addition to app limits.
 
 ## Checklists
+
+The authoritative release gate and launch sequence are in
+[`MAINNET_READINESS.md`](MAINNET_READINESS.md).
 
 Pre-devnet: CI green (all five jobs) · `anchor test` green · `.env` has no
 real secrets · program id consistent across `declare_id!`/Anchor.toml/env.

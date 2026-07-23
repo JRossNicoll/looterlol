@@ -1,6 +1,6 @@
 # Privacy limitations
 
-Ghost Links is honest about what it does and does not protect. Use these
+Looter is explicit about what it does and does not protect. Use these
 words in product copy; avoid the words in the right column.
 
 | Accurate | Never claim |
@@ -20,11 +20,11 @@ words in product copy; avoid the words in the right column.
 - Refunds back to the creator.
 
 Therefore: **deposits and withdrawals are linkable** by anyone. The privacy
-Ghost Links adds is narrow and real: at creation time no recipient exists
+Looter Links adds is narrow and real: at creation time no recipient exists
 anywhere — on-chain or off — so the sender does not need to know the
 recipient's address, and the link bearer decides the destination later.
 
-## What the Ghost Links operator sees
+## What the Looter operator sees
 
 - Public claim metadata (PDA, creator, amounts, status) — the same things the
   chain shows — plus standard web-server metadata (IPs, user agents) subject

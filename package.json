@@ -8,8 +8,8 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
-    "build": "pnpm -r --filter './packages/**' build && pnpm --filter @ghost-links/web build",
-    "build:packages": "pnpm -r --filter './packages/**' build",
+    "build": "pnpm build:packages && pnpm --filter @ghost-links/web build",
+    "build:packages": "pnpm --filter @ghost-links/shared build && pnpm --filter @ghost-links/sdk build",
     "dev": "pnpm --filter @ghost-links/web dev",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
@@ -18,7 +18,19 @@
     "indexer": "pnpm --filter @ghost-links/web indexer",
     "gen:vectors": "pnpm --filter @ghost-links/shared gen:vectors",
     "db:generate": "pnpm --filter @ghost-links/web db:generate",
-    "db:migrate": "pnpm --filter @ghost-links/web db:migrate"
+    "db:migrate": "pnpm --filter @ghost-links/web db:migrate",
+    "preflight:mainnet": "pnpm --filter @ghost-links/web preflight:mainnet"
+  },
+  "pnpm": {
+    "overrides": {
+      "bigint-buffer": "link:packages/bigint-buffer",
+      "postcss": "8.5.22",
+      "sharp": "0.35.3",
+      "uuid": "11.1.1"
+    },
+    "onlyBuiltDependencies": [
+      "sharp"
+    ]
   },
   "devDependencies": {
     "@ghost-links/sdk": "workspace:*",

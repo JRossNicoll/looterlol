@@ -156,8 +156,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Dependency audit (high+)
-        run: pnpm audit --audit-level high || true
+        run: pnpm audit --prod --audit-level high
       - name: Cargo audit
         run: |
-          cargo install cargo-audit --locked || true
-          cargo audit || true
+          cargo install cargo-audit --version 0.22.1 --locked
+          cargo audit --deny warnings

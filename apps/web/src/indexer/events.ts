@@ -42,6 +42,33 @@ export type ParsedEvent =
       refundedAt: bigint;
     };
 
+/**
+ * Keeps `Program data:` records emitted while the configured program is the
+ * active invocation. This prevents a different program in the same
+ * transaction from fabricating a look-alike Anchor event for API verification.
+ */
+export function logsScopedToProgram(logs: string[], expectedProgramId: string): string[] {
+  const stack: string[] = [];
+  const scoped: string[] = [];
+  for (const line of logs) {
+    const invoke = line.match(/^Program (\S+) invoke \[\d+\]$/);
+    if (invoke?.[1]) {
+      stack.push(invoke[1]);
+      continue;
+    }
+    if (line.startsWith("Program data:") && stack.at(-1) === expectedProgramId) {
+      scoped.push(line);
+      continue;
+    }
+    const complete = line.match(/^Program (\S+) (?:success|failed:.*)$/);
+    if (complete?.[1]) {
+      const index = stack.lastIndexOf(complete[1]);
+      if (index >= 0) stack.splice(index);
+    }
+  }
+  return scoped;
+}
+
 /** Parses "Program data: <base64>" log lines emitted by anchor's emit!. */
 export function parseEventLogs(logs: string[]): ParsedEvent[] {
   const out: ParsedEvent[] = [];

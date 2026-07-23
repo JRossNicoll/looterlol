@@ -1,7 +1,7 @@
 # v0 design integration plan
 
 Integrating the `ghost-links-v0-design` frontend (Tornado-inspired visual
-design) into the working Ghost Links application.
+design) into the working Looter application.
 
 **Restore point:** git tag `pre-v0-integration` (commit `a7845c6`) — the
 original working frontend, all suites green.

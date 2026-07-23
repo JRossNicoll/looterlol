@@ -1,4 +1,12 @@
-# Ghost Links
+# Looter
+
+Public product: **Looter** at **https://looter.lol**. The one-time claim product
+is **Looter Links** and reusable encrypted identities are **Looter Inbox**.
+
+> Compatibility note: the Anchor program, SDK packages, PDA/domain strings,
+> database history, and several internal code identifiers retain the legacy
+> Ghost Links name. Those identifiers are protocol-sensitive and intentionally
+> remain unchanged so existing devnet claims continue to work.
 
 Non-custodial payment links on Solana. Deposit SOL or SPL tokens into a
 program-controlled escrow and share a one-time claim link; whoever holds the
@@ -89,5 +97,6 @@ pnpm --filter @ghost-links/web test:e2e   # Playwright (build + start first)
 
 ## Status
 
-Devnet-ready. **Mainnet deployment requires an external security audit** and a
-multisig upgrade authority; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Release-hardened with a fail-closed mainnet configuration and live preflight.
+**Mainnet release remains blocked until the independent audit and operational
+gates are complete**; see [docs/MAINNET_READINESS.md](docs/MAINNET_READINESS.md).

@@ -1,4 +1,7 @@
-# Ghost Links — hardening phase report
+# Looter — hardening phase report
+
+Internal program, SDK, and protocol identifiers in this historical report may
+retain the legacy Ghost Links name for devnet compatibility.
 
 Date: 2026-07-23. This report covers the six hardening items and captures the
 **actual** results of running the real Solana, database, and browser suites.

@@ -2,7 +2,7 @@
 
 Scope: the v1 hash-commitment escrow, web app, API, indexer, relayer.
 
-> Ghost Links protect the recipient-selection process and allow bearer-style
+> Looter Links protect the recipient-selection process and allow bearer-style
 > claims, but the basic escrow version does not provide cryptographic
 > unlinkability between deposits and withdrawals.
 

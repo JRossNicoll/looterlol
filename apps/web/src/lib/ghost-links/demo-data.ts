@@ -22,11 +22,11 @@ export const DEMO_TX_SIGNATURE =
   '5UfDemoSig2qXvR8tKw1mJnLpYcE3aZbG6hNsV4oTiA9dCxWuB7yFgHkMrPeQjL1nSzVt2xKw8mYcR4bDgN6pTaEo'
 
 /** Masked claim link. The bullets stand in for the private bearer portion. */
-export const DEMO_MASKED_LINK = 'https://ghostlinks.app/claim/7Jx...Qp4#••••••••••••'
+export const DEMO_MASKED_LINK = 'https://looter.lol/claim/7Jx...Qp4#••••••••••••'
 
 /** A "revealed" placeholder — still not a real secret, clearly demo. */
 export const DEMO_REVEALED_LINK =
-  'https://ghostlinks.app/claim/7JxKf2mQp4#demo-preview-not-a-real-secret'
+  'https://looter.lol/claim/7JxKf2mQp4#demo-preview-not-a-real-secret'
 
 export const DEMO_TOKENS: TokenOption[] = [
   {

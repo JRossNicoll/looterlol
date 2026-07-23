@@ -102,7 +102,7 @@ export function DashboardView({
       <EmptyState
         icon={Wallet}
         title="Connect a wallet to see your links"
-        description="The dashboard shows Ghost Links created by your connected wallet — their status, expiry, and refund options."
+        description="The dashboard shows Looter Links created by your connected wallet — their status, expiry, and refund options."
         action={
           <button
             type="button"

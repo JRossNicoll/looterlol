@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Ghost Links design tokens — adopted from the v0 visual design. */
+/* Looter design tokens — adopted from the v0 visual design. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -99,7 +99,7 @@
   }
 }
 
-/* Solana wallet-adapter modal, restyled to the Ghost Links design tokens. */
+/* Solana wallet-adapter modal, restyled to the Looter design tokens. */
 .wallet-adapter-button {
   font-family: var(--font-sans) !important;
   border-radius: 8px !important;

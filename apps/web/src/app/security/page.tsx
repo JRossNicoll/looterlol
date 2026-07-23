@@ -7,7 +7,7 @@ import { displayNetwork, programAddress } from '@/lib/ghost-links/app-config'
 export const metadata: Metadata = {
   title: 'Security',
   description:
-    'What Ghost Links protects, what it does not, bearer-link risks, on-chain visibility, refunds, and audit status.',
+    'What Looter protects, what it does not, bearer-link risks, on-chain visibility, refunds, and audit status.',
 }
 
 const SECTIONS = [
@@ -27,10 +27,10 @@ export default function SecurityPage() {
   return (
     <DocsLayout
       title="Security"
-      description="An honest account of the guarantees Ghost Links makes — and the ones it deliberately does not."
+      description="An honest account of the guarantees Looter makes — and the ones it deliberately does not."
       sections={SECTIONS}
     >
-      <DocsSectionBlock id="protects" title="What Ghost Links protects">
+      <DocsSectionBlock id="protects" title="What Looter Links protects">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>The private link portion never reaches a server.</strong> The bearer portion of
@@ -62,8 +62,8 @@ export default function SecurityPage() {
       </DocsSectionBlock>
 
       <DocsSectionBlock id="does-not-protect" title="What it does not protect">
-        <InlineAlert tone="warning" title="Ghost Links is not a privacy tool">
-          Ghost Links is a transfer convenience, not an anonymity system. It does not hide,
+        <InlineAlert tone="warning" title="Looter Links is not a privacy tool">
+          Looter Links is a transfer convenience, not an anonymity system. It does not hide,
           obscure, or break the link between transactions.
         </InlineAlert>
         <ul className="list-disc space-y-1.5 pl-5">
@@ -126,17 +126,17 @@ export default function SecurityPage() {
         </ul>
         <p>
           Observers can therefore connect the sender and the eventual recipient by following the
-          escrow account. If that connection is something you need to avoid, Ghost Links is the
+          escrow account. If that connection is something you need to avoid, Looter Links is the
           wrong tool.
         </p>
       </DocsSectionBlock>
 
       <DocsSectionBlock id="privacy-limitations" title="Privacy limitations">
         <p>
-          Ghost Links protects the recipient-selection process and allows bearer-style claims, but
+          Looter Links protects the recipient-selection process and allows bearer-style claims, but
           the basic escrow does <strong>not</strong> provide cryptographic unlinkability between
           deposits and withdrawals. Amounts, timing, the sender, and the eventual recipient are all
-          visible on-chain and can be correlated. Do not describe or use Ghost Links as an
+          visible on-chain and can be correlated. Do not describe or use Looter Links as an
           anonymity, mixing, or untraceability tool.
         </p>
       </DocsSectionBlock>
@@ -159,7 +159,7 @@ export default function SecurityPage() {
 
       <DocsSectionBlock id="audit-status" title="Audit status">
         <InlineAlert tone="warning" title="Unaudited software">
-          The Ghost Links program and this interface have not undergone an independent security
+          The underlying claim program and this interface have not undergone an independent security
           audit. Do not rely on them for amounts you cannot afford to lose.
         </InlineAlert>
         <p>
@@ -170,7 +170,7 @@ export default function SecurityPage() {
 
       <DocsSectionBlock id="deployment" title="Deployment status">
         <p>
-          Ghost Links is not on mainnet. It runs on a local validator and on Solana devnet, where
+          Looter is not on mainnet. It runs on a local validator and on Solana devnet, where
           tokens have no monetary value and the ledger can be reset at any time, which would erase
           all claim accounts. Use it to evaluate the flow, not to store value.
         </p>

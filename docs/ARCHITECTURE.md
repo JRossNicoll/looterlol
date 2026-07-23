@@ -6,7 +6,7 @@
 Browser (Next.js client)
  ├─ generates secret, derives commitment, builds+signs transactions
  ├─ IndexedDB vault (AES-GCM) for optional local link recovery
- └─ talks to: Solana RPC (direct) + Ghost Links API (public metadata only)
+ └─ talks to: Solana RPC (direct) + Looter API (public metadata only)
 
 Next.js route handlers (/api/v1/*)
  ├─ config/tokens: environment-driven metadata

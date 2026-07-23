@@ -9,6 +9,11 @@ import {
 } from "@ghost-links/shared";
 import { deriveBearerPubkey } from "@ghost-links/sdk";
 import { safeUrlForLogs } from "../src/lib/logger";
+import { inboxAnnouncementSchema } from "../src/lib/inbox/types";
+import { encryptInboxPayload } from "../src/lib/inbox/crypto";
+import { x25519 } from "@noble/curves/ed25519";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 /**
  * Proves the payloads the web app sends to its own API cannot contain the
@@ -67,5 +72,53 @@ describe("bearer seed never reaches the API", () => {
     expect(safe).not.toContain(secret);
     expect(safe).toContain("[FRAGMENT-STRIPPED]");
     expect(safeUrlForLogs("https://x.com/plain")).toBe("https://x.com/plain");
+  });
+
+  it("Inbox announcement requests contain neither private key nor plaintext bearer seed", () => {
+    const recipientPrivate = new Uint8Array(32).fill(7);
+    const seed = generateSecret();
+    const encodedSeed = encodeSecret(seed);
+    const context = {
+      genesisHash: "genesis",
+      network: "devnet",
+      programId: "Program1111111111111111111111111111111111",
+      claimPda: "Claim1111111111111111111111111111111111111",
+      creationSignature: "Signature1111111111111111111111111111111111111111111111111111111111111111111111111111",
+      keyVersion: 1,
+    };
+    const envelope = encryptInboxPayload(
+      {
+        version: 1,
+        network: context.network,
+        programId: context.programId,
+        claimPda: context.claimPda,
+        creationSignature: context.creationSignature,
+        bearerSeed: encodedSeed,
+        assetMint: "11111111111111111111111111111111",
+        amountRaw: "1000000",
+        tokenDecimals: 9,
+        expiresAt: 1_900_000_000,
+        createdAt: 1_800_000_000,
+      },
+      x25519.getPublicKey(recipientPrivate),
+      context,
+    );
+    const serialized = JSON.stringify(envelope);
+    expect(serialized).not.toContain(encodedSeed);
+    expect(serialized).not.toContain(toHex(recipientPrivate));
+    expect(inboxAnnouncementSchema.safeParse({ ...envelope, bearerSeed: encodedSeed }).success).toBe(false);
+    expect(inboxAnnouncementSchema.safeParse({ ...envelope, privateKey: encodedSeed }).success).toBe(false);
+  });
+
+  it("production Inbox pages import no demo data and remain client-side key boundaries", () => {
+    for (const path of [
+      "src/app/inbox/create/page.tsx",
+      "src/app/inbox/manage/page.tsx",
+      "src/app/inbox/[handle]/page.tsx",
+    ]) {
+      const source = readFileSync(resolve(process.cwd(), path), "utf8");
+      expect(source).not.toMatch(/demo-data|DEMO_/);
+      expect(source.trimStart().startsWith('"use client"')).toBe(true);
+    }
   });
 });

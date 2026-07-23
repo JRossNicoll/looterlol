@@ -9,9 +9,11 @@ import { GhostLinksLogo } from './ghost-links-logo'
 import { NetworkBadge } from './network-badge'
 import { RealWalletControl } from './real-wallet-control'
 import { displayNetwork } from '@/lib/ghost-links/app-config'
+import { BRANDING } from '@ghost-links/shared'
 
 const navItems = [
   { href: '/create', label: 'Create Link' },
+  { href: '/inbox', label: 'Inbox' },
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/docs', label: 'Docs' },
   { href: '/security', label: 'Security' },
@@ -35,8 +37,8 @@ export function AppHeader() {
             className="flex items-center gap-2 rounded-md"
             onClick={() => setMenuOpen(false)}
           >
-            <GhostLinksLogo size={22} />
-            <span className="text-sm font-semibold tracking-tight">Ghost Links</span>
+            <GhostLinksLogo size={36} />
+            <span className="text-sm font-semibold tracking-tight">{BRANDING.productName}</span>
           </Link>
 
           <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">

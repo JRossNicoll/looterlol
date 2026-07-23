@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { Keypair } from "@solana/web3.js";
-import { parseEventLogs } from "../src/indexer/events";
+import { logsScopedToProgram, parseEventLogs } from "../src/indexer/events";
 
 function eventLog(name: string, payload: Buffer): string {
   const disc = createHash("sha256").update(`event:${name}`).digest().subarray(0, 8);
@@ -74,5 +74,25 @@ describe("indexer event parsing", () => {
     expect(parseEventLogs(["Program log: hello", "Program data: !!!notbase64!!!"])).toHaveLength(0);
     expect(parseEventLogs([eventLog("SomethingElse", Buffer.alloc(64))])).toHaveLength(0);
     expect(parseEventLogs([eventLog("ClaimCreated", Buffer.alloc(10))])).toHaveLength(0);
+  });
+
+  it("accepts announcement events only from the configured program invocation", () => {
+    const expected = "Expected111111111111111111111111111111111";
+    const foreign = "Foreign1111111111111111111111111111111111";
+    const expectedData = "Program data: ZXhwZWN0ZWQ=";
+    const foreignData = "Program data: Zm9yZWlnbg==";
+    const scoped = logsScopedToProgram(
+      [
+        `Program ${expected} invoke [1]`,
+        expectedData,
+        `Program ${foreign} invoke [2]`,
+        foreignData,
+        `Program ${foreign} success`,
+        expectedData,
+        `Program ${expected} success`,
+      ],
+      expected,
+    );
+    expect(scoped).toEqual([expectedData, expectedData]);
   });
 });

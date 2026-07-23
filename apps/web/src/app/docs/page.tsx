@@ -9,7 +9,7 @@ import { programAddress } from '@/lib/ghost-links/app-config'
 export const metadata: Metadata = {
   title: 'Documentation',
   description:
-    'How Ghost Links work: creating a link, sharing it safely, claiming funds, expiry, and refunds.',
+    'How Looter Links work: creating a link, sharing it safely, claiming funds, expiry, and refunds.',
 }
 
 const SECTIONS = [
@@ -29,7 +29,7 @@ export default function DocsPage() {
   return (
     <DocsLayout
       title="Documentation"
-      description="Everything you need to know about creating, sharing, and claiming Ghost Links."
+      description="Everything you need to know about creating, sharing, and claiming Looter Links."
       sections={SECTIONS}
     >
       <DocsSectionBlock id="overview" title="Overview">
@@ -75,7 +75,7 @@ export default function DocsPage() {
         <p>A claim link has a public part and a private part:</p>
         <CodeBlock
           language="url"
-          code={`https://ghostlinks.app/claim/<claim-address>#<private-portion>
+          code={`https://looter.lol/claim/<claim-address>#<private-portion>
                                  └── public ──┘ └──── private ────┘`}
         />
         <p>
@@ -153,7 +153,7 @@ export default function DocsPage() {
         <p>Each link involves three kinds of cost, all shown in the review summary before you sign:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Protocol fee</strong> — a small fee charged by the Ghost Links program at
+            <strong>Protocol fee</strong> — a small fee charged by the underlying claim program at
             creation.
           </li>
           <li>
@@ -169,7 +169,7 @@ export default function DocsPage() {
 
       <DocsSectionBlock id="developers" title="Developers">
         <p>
-          Ghost Links ships an open TypeScript SDK (<strong>@ghost-links/sdk</strong>) and a
+          Looter Links uses the existing open TypeScript SDK (<strong>@ghost-links/sdk</strong>) and a
           versioned REST API. Full references live in the repository under{' '}
           <code className="rounded bg-surface-raised px-1 py-0.5 font-mono text-[12px]">docs/</code>{' '}
           (SDK.md and API.md). No endpoint ever accepts the private bearer key — request schemas

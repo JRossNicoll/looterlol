@@ -1,0 +1,40 @@
+{
+  "description": "Language-neutral deterministic Looter Inbox envelope v1 vector",
+  "recipientPrivateKey": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32],
+  "recipientPublicKey": [7,163,124,188,20,32,147,200,183,85,220,27,16,232,108,180,38,55,74,209,106,168,83,237,11,223,192,178,184,109,28,124],
+  "ephemeralPrivateKey": [33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64],
+  "nonce": [101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124],
+  "context": {
+    "genesisHash": "genesis-fixed-vector",
+    "network": "devnet",
+    "programId": "Program1111111111111111111111111111111111",
+    "claimPda": "Claim1111111111111111111111111111111111111",
+    "creationSignature": "Signature1111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "keyVersion": 1
+  },
+  "payload": {
+    "version": 1,
+    "network": "devnet",
+    "programId": "Program1111111111111111111111111111111111",
+    "claimPda": "Claim1111111111111111111111111111111111111",
+    "creationSignature": "Signature1111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "bearerSeed": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+    "assetMint": "11111111111111111111111111111111",
+    "amountRaw": "1000000000",
+    "tokenDecimals": 9,
+    "expiresAt": 1900000000,
+    "privateNote": "fixed vector",
+    "createdAt": 1800000000
+  },
+  "announcement": {
+    "version": 1,
+    "ephemeralPublicKey": "WGmv9FBUlzLLqu1eXfmzCm2jHLDldCutWtShp2jxpns",
+    "viewTag": "bf3-ZWQPMfY",
+    "nonce": "ZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8",
+    "ciphertext": "iZMs1bPVKnDqLTneQYEC8VK0xCqhf3yAaihWMoc9MrREDLTdEqGoxzg6LJbJj_KjV9E2iFcvSgy6A1GqlHZxoPldg2tX5uxxNo7VVpQKZbnIqshdRSJSiOq3EmsuS36mUjexI7n-MPw-d5g7fTfsHzST5jWlELAgb0qd-rwEUwuQ9-FRy0yf_aoAOacplbfbygQGuxmoHRJX-uLzmSaJxAKaAvmDTO_t_fq6N2z9J5NVqFNwI08P4Au1kioqDVi5sVrsnwuDoM_USghJhP-A7YBle8xMit4c0vVMViNy_qJizwNG1GNLAZ5BUGimLI_tRN9q4o-R84difboDc41cSaA2a8-uSZtQH1xY62lNFpwJUYDO5iSciN0IhSQOMXaB-xLIczEibd9I_SzkA7blPBto0EHlVKolUdcwaPG87QgLTcKO619ukaH5V_8cklud-dRn6R_Ma2OCXflVnXgDAdHDitiKUBSZwD-yKDPb8i6Q_Qp7Kox8pvtN8XNlhBOfjawT7b9UOwPSjiOq0UwlAniM1rrlTachndQTzxHGinpEN7NkPbaH5dPls8n6sXF124ylV0xhj11ygCdoWE3pPxNffNaJNAao5aRoYr874312HJQCKhmyyJBMRvNn-Ncq1GCGysqsfkAKG1ky",
+    "claimPda": "Claim1111111111111111111111111111111111111",
+    "creationSignature": "Signature1111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "network": "devnet",
+    "keyVersion": 1
+  }
+}

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { truncateAddress } from '@/lib/ghost-links/formatting'
 import { displayNetwork, programAddress as realProgramAddress } from '@/lib/ghost-links/app-config'
 import { GhostLinksLogo } from './ghost-links-logo'
+import { BRANDING } from '@ghost-links/shared'
 
 /**
  * Compact application footer. Network and program address come from the real
@@ -15,8 +16,8 @@ export function AppFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-start md:justify-between">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <GhostLinksLogo size={18} />
-            <span className="text-sm font-semibold">Ghost Links</span>
+            <GhostLinksLogo size={24} />
+            <span className="text-sm font-semibold">{BRANDING.productName}</span>
           </div>
           <dl className="flex flex-col gap-1.5 text-xs text-text-muted">
             <div className="flex items-center gap-2">
@@ -60,11 +61,11 @@ export function AppFooter() {
       <div className="border-t border-border">
         <p className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-3 text-[11px] leading-relaxed text-text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>
-            Ghost Links is a non-custodial escrow protocol on Solana. Transfers remain visible
+            {BRANDING.productName} uses a non-custodial escrow protocol on Solana. Transfers remain visible
             on-chain. This is not an anonymity tool. Unaudited software — {network}.
           </span>
           <a
-            href="mailto:abuse@ghostlinks.example"
+            href={`mailto:abuse@${BRANDING.domain}`}
             className="shrink-0 transition-colors hover:text-foreground"
           >
             Report abuse

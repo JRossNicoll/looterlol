@@ -69,7 +69,7 @@ test("no page-body horizontal overflow at desktop and mobile widths", async ({ p
 test("create page shows the configure form and requires a wallet", async ({ page }) => {
   await mockConfigAndTokens(page);
   await page.goto("/create");
-  await expect(page.getByRole("heading", { name: "Create a Ghost Link" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create a Looter Link" })).toBeVisible();
   await expect(page.getByText(/Wallet not connected/i)).toBeVisible();
   await expect(page.getByRole("button", { name: /connect wallet/i }).first()).toBeVisible();
 });

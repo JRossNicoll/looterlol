@@ -42,6 +42,7 @@ import {
   normalizeTxError,
 } from "@/lib/ghost-links/tx-errors";
 import { vaultStore } from "@/lib/vault";
+import { BRANDING } from "@ghost-links/shared";
 
 const STEPS = ["Configure", "Review", "Share"];
 const NETWORK_FEE_SOL = rawToUi(NETWORK_FEE_LAMPORTS, 9);
@@ -60,7 +61,7 @@ export default function CreatePage() {
   return (
     <PageContainer width="narrow">
       <PageHeader
-        title="Create a Ghost Link"
+        title="Create a Looter Link"
         description="Escrow SOL or a supported token behind a one-time claim link. The link expires automatically and unclaimed funds return to you."
       />
       <CreateFlow />
@@ -358,7 +359,7 @@ function CreateFlow() {
       const blob = new Blob([contents], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `ghost-links-recovery-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `looter-links-recovery-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) {
@@ -419,7 +420,7 @@ function CreateFlow() {
           disabled={!acknowledged}
           className="self-center rounded-md px-3 py-1.5 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Create another Ghost Link
+          Create another {BRANDING.linksProductName}
         </button>
       </div>
     );
@@ -433,7 +434,7 @@ function CreateFlow() {
         <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
           {!wallet.connected ? (
             <InlineAlert tone="info" title="Wallet not connected">
-              Connect a Solana wallet to fund a Ghost Link. You can configure the transfer first.
+              Connect a Solana wallet to fund a {BRANDING.linksProductName}. You can configure the transfer first.
             </InlineAlert>
           ) : null}
 

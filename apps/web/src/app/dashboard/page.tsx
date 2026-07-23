@@ -27,7 +27,7 @@ export default function DashboardPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Your Ghost Links"
+        title="Your Looter Links"
         description="Every link your wallet has created — watch claims land, reclaim expired funds, and export browser recovery data."
       />
       <DashboardController />

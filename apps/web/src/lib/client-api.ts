@@ -17,6 +17,7 @@ export interface PublicConfig {
   sponsoredClaimsEnabled: boolean;
   explorerUrl: string;
   relayerPubkey: string | null;
+  genesisHash: string;
 }
 
 export interface TokenInfoDto {
@@ -56,6 +57,35 @@ export interface WalletClaimDto {
   creationSignature: string;
   claimSignature: string | null;
   refundSignature: string | null;
+}
+
+export interface InboxProfileDto {
+  handle: string;
+  ownerWallet: string;
+  network: string;
+  publicEncryptionKey: string;
+  keyVersion: number;
+}
+
+export interface InboxChallengeDto {
+  nonce: string;
+  issuedAt: number;
+  expiresAt: number;
+  network: "localnet" | "devnet" | "mainnet-beta";
+  genesisHash: string;
+  appOrigin: string;
+}
+
+export interface InboxAuthorizationDto {
+  network: "localnet" | "devnet" | "mainnet-beta";
+  handle: string;
+  ownerWallet: string;
+  publicEncryptionKey: string;
+  keyVersion: number;
+  nonce: string;
+  issuedAt: number;
+  expiresAt: number;
+  signature: string;
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -120,4 +150,32 @@ export const api = {
   }) => post<{ recorded: boolean; status: string }>("/api/v1/transactions/confirm", body),
   sponsor: (body: { publicId: string; transaction: string }) =>
     post<{ signature: string }>("/api/v1/claims/sponsor", body),
+  inboxChallenge: (ownerWallet: string) =>
+    get<InboxChallengeDto>(
+      `/api/v1/inbox/registration-challenge?ownerWallet=${encodeURIComponent(ownerWallet)}`,
+    ),
+  inboxRegister: (body: InboxAuthorizationDto) =>
+    post<{ registered: boolean; handle: string; keyVersion: number }>("/api/v1/inbox/register", body),
+  inboxRotate: (body: InboxAuthorizationDto) =>
+    post<{ rotated: boolean; handle: string; keyVersion: number }>("/api/v1/inbox/rotate-key", body),
+  inboxRevoke: (body: InboxAuthorizationDto) =>
+    post<{ revoked: boolean; handle: string }>("/api/v1/inbox/revoke", body),
+  inboxResolve: (handle: string) =>
+    get<InboxProfileDto>(`/api/v1/inbox/resolve/${encodeURIComponent(handle)}`),
+  inboxPostAnnouncement: (body: {
+    version: 1;
+    ephemeralPublicKey: string;
+    viewTag: string;
+    nonce: string;
+    ciphertext: string;
+    claimPda: string;
+    creationSignature: string;
+    network: string;
+    keyVersion: number;
+  }) => post<{ posted: boolean; id: string }>("/api/v1/inbox/announcements", body),
+  inboxAnnouncements: (cursor?: string) =>
+    get<{
+      announcements: import("./inbox/types").InboxAnnouncement[];
+      nextCursor: string | null;
+    }>(`/api/v1/inbox/announcements${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
 };
