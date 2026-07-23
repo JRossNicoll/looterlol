@@ -199,12 +199,20 @@ function CreateFlow() {
     };
   }, [selected, parsed.raw, feeRaw, config, isSol, expiresAtLabel, wallet.publicKey]);
 
+  // The app config could not be loaded (e.g. the deployment points at an
+  // unreachable RPC). Surface this instead of a silently dead button.
+  const configUnavailable = configQuery.isError;
+
   // ── Primary action state on the configure step ─────────────────────────────
-  const configureState: PrimaryActionState = !wallet.connected
-    ? "connect-wallet"
-    : parsed.raw === null
-      ? "enter-amount"
-      : "review-transfer";
+  const configureState: PrimaryActionState = configUnavailable
+    ? "rpc-unavailable"
+    : !wallet.connected
+      ? "connect-wallet"
+      : !config
+        ? "enter-amount"
+        : parsed.raw === null
+          ? "enter-amount"
+          : "review-transfer";
 
   const busy =
     stage === "preparing" ||
@@ -432,7 +440,12 @@ function CreateFlow() {
 
       {step === 0 ? (
         <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
-          {!wallet.connected ? (
+          {configUnavailable ? (
+            <InlineAlert tone="warning" title="Service temporarily unavailable">
+              The app could not reach its Solana network. Creating a link is disabled until the
+              connection is restored — please try again shortly.
+            </InlineAlert>
+          ) : !wallet.connected ? (
             <InlineAlert tone="info" title="Wallet not connected">
               Connect a Solana wallet to fund a {BRANDING.linksProductName}. You can configure the transfer first.
             </InlineAlert>
@@ -476,9 +489,11 @@ function CreateFlow() {
             onClick={
               configureState === "connect-wallet"
                 ? () => setVisible(true)
-                : configureState === "review-transfer"
-                  ? () => setStep(1)
-                  : undefined
+                : configureState === "rpc-unavailable"
+                  ? () => void configQuery.refetch()
+                  : configureState === "review-transfer"
+                    ? () => setStep(1)
+                    : undefined
             }
           />
         </div>

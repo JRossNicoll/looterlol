@@ -3,9 +3,22 @@ import { env } from "@/lib/env";
 import { json, withApiGuard } from "@/lib/api";
 import { relayerKeypair } from "@/lib/relayer";
 import { getConnection } from "@/lib/solana";
+import { logger } from "@/lib/logger";
 
 export const GET = withApiGuard("config", 120, async () => {
   const e = env();
+
+  // The genesis hash is only needed by the Inbox feature. Fetching it must
+  // never take down the whole public config (which the create/claim/dashboard
+  // pages all depend on): if the RPC is unreachable — e.g. a localnet URL on a
+  // deployed host — degrade to an empty string instead of a 500.
+  let genesisHash = "";
+  try {
+    genesisHash = await getConnection().getGenesisHash();
+  } catch (error) {
+    logger.warn({ err: String(error) }, "config: genesis hash unavailable (RPC unreachable)");
+  }
+
   const body: PublicConfigResponse & { relayerPubkey: string | null; genesisHash: string } = {
     network: e.NEXT_PUBLIC_SOLANA_NETWORK,
     programId: e.NEXT_PUBLIC_GHOST_LINKS_PROGRAM_ID,
@@ -19,7 +32,7 @@ export const GET = withApiGuard("config", 120, async () => {
     relayerPubkey: e.ENABLE_SPONSORED_CLAIMS
       ? (relayerKeypair()?.publicKey.toBase58() ?? null)
       : null,
-    genesisHash: await getConnection().getGenesisHash(),
+    genesisHash,
   };
   return json(body);
 });
