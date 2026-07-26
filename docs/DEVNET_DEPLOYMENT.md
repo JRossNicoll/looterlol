@@ -130,10 +130,17 @@ file with the devnet keypair, so a later `anchor test` fails every case with
 `DeclaredProgramIdMismatch (0x1004)`. Restore the committed localnet dev key
 first:
 
+Restoring the keypair alone is **not** enough: the devnet deploy also rewrote
+`declare_id!` before building, so the cached `.so` still embeds the devnet id
+and `anchor build` will not recompile it (the sources look unchanged). Force
+the program crate to rebuild:
+
 ```bash
 cp programs/ghost_links/keys/ghost_links-dev-keypair.json target/deploy/ghost_links-keypair.json
-anchor keys list   # must print 3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy
-anchor build && anchor test
+anchor keys list            # must print 3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy
+touch programs/ghost_links/src/lib.rs
+cargo clean -p ghost_links  # forces a fresh SBF .so
+anchor build && anchor test # 23/23 pass
 ```
 
 ## Caveats / remaining blockers
