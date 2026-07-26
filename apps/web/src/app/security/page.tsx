@@ -93,7 +93,7 @@ export default function SecurityPage() {
 
       <DocsSectionBlock id="bearer-risks" title="Bearer-link risks">
         <p>
-          A funded Ghost Link is a <strong>bearer instrument</strong> — like cash or a signed
+          A funded Looter Link is a <strong>bearer instrument</strong> — like cash or a signed
           check made out to &quot;bearer.&quot; Possession of the full link is the only thing
           required to claim. That has practical consequences:
         </p>

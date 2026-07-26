@@ -154,7 +154,7 @@ function DashboardController() {
       const blob = new Blob([contents], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `ghost-links-recovery-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `looter-links-recovery-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
       flash("Recovery file exported.");

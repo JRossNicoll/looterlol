@@ -146,14 +146,14 @@ export function ClaimPanel({
 
   return (
     <section
-      aria-label="Claim a Ghost Link"
+      aria-label="Claim a Looter Link"
       className={cn('overflow-hidden rounded-lg border border-border bg-surface', className)}
     >
       {/* Panel header */}
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
           <GhostLinksLogo size={16} />
-          <span className="text-xs font-medium">You received a Ghost Link</span>
+          <span className="text-xs font-medium">You received a Looter Link</span>
         </div>
         <NetworkBadge network={network} />
       </div>
@@ -189,7 +189,7 @@ export function ClaimPanel({
         {state === 'already-claimed' ? (
           <TerminalState icon={Check} tone="info" title="Already claimed">
             <p>
-              This Ghost Link was a one-time transfer of{' '}
+              This Looter Link was a one-time transfer of{' '}
               <span className="font-mono font-medium text-foreground">
                 {claim.amountFormatted} {claim.symbol}
               </span>{' '}

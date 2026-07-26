@@ -172,7 +172,7 @@ export function DashboardView({
                   href="/create"
                   className="rounded-md bg-accent px-4 py-2 text-xs font-medium text-accent-foreground transition-opacity hover:opacity-90"
                 >
-                  Create a Ghost Link
+                  Create a Looter Link
                 </Link>
               ) : undefined
             }

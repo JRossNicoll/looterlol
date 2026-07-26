@@ -78,7 +78,7 @@ test("the bearer seed is never sent to any server", async ({ page }) => {
 test("valid claim shows the amount and a claim action", async ({ page }) => {
   await mockApi(page, claimFixture());
   await page.goto(`/claim/${CLAIM_ID}#${SECRET}`);
-  await expect(page.getByText("You received a Ghost Link")).toBeVisible();
+  await expect(page.getByText("You received a Looter Link")).toBeVisible();
   await expect(page.getByText("1.5", { exact: false }).first()).toBeVisible();
 });
 

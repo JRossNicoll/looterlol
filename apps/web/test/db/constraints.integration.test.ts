@@ -12,6 +12,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { and, eq } from "drizzle-orm";
 import postgres from "postgres";
 import * as schema from "../../src/lib/db/schema";
+import { expectDbViolation } from "./pg-assert";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "";
 const run = DATABASE_URL ? describe : describe.skip;
@@ -56,31 +57,34 @@ run("database constraints + indexer semantics", () => {
   it("enforces the unique bearer-key constraint", async () => {
     await db.delete(schema.claims);
     await db.insert(schema.claims).values(claimRow());
-    await expect(
+    await expectDbViolation(
       db.insert(schema.claims).values(
         claimRow({ pdaAddress: "PDA2", publicId: "PDA2", creationSignature: "sig-x" }),
       ),
-    ).rejects.toThrow(/claims_bearer_unique|duplicate key/);
+      /claims_bearer_unique|duplicate key/,
+    );
   });
 
   it("enforces the unique PDA constraint", async () => {
     await db.delete(schema.claims);
     await db.insert(schema.claims).values(claimRow());
-    await expect(
+    await expectDbViolation(
       db.insert(schema.claims).values(
         claimRow({ bearerPubkey: "BearOther", creationSignature: "sig-y" }),
       ),
-    ).rejects.toThrow(/claims_pda_unique|duplicate key/);
+      /claims_pda_unique|duplicate key/,
+    );
   });
 
   it("enforces the unique creation-signature constraint", async () => {
     await db.delete(schema.claims);
     await db.insert(schema.claims).values(claimRow());
-    await expect(
+    await expectDbViolation(
       db.insert(schema.claims).values(
         claimRow({ pdaAddress: "PDA9", publicId: "PDA9", bearerPubkey: "Bear9" }),
       ),
-    ).rejects.toThrow(/claims_creation_sig_unique|duplicate key/);
+      /claims_creation_sig_unique|duplicate key/,
+    );
   });
 
   it("indexer 'created' upsert is idempotent under replay", async () => {

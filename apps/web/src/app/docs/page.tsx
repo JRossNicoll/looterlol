@@ -34,7 +34,7 @@ export default function DocsPage() {
     >
       <DocsSectionBlock id="overview" title="Overview">
         <p>
-          A Ghost Link is a <strong>funded, one-time claim link</strong> for SOL or supported SPL
+          A Looter Link is a <strong>funded, one-time claim link</strong> for SOL or supported SPL
           tokens on Solana. The sender escrows funds in an on-chain claim account and receives a
           link. Whoever holds the full link can claim the funds into a wallet of their choice —
           the sender never needs to know the recipient&apos;s address in advance.
@@ -44,7 +44,7 @@ export default function DocsPage() {
           permanently spent.
         </p>
         <InlineAlert tone="warning" title="Bearer instrument">
-          A Ghost Link works like cash: anyone holding the complete link can claim the funds.
+          A Looter Link works like cash: anyone holding the complete link can claim the funds.
           Treat it with the same care as the money it carries. See the{' '}
           <Link href="/security" className="underline underline-offset-2 hover:text-foreground">
             security page
@@ -54,7 +54,7 @@ export default function DocsPage() {
       </DocsSectionBlock>
 
       <DocsSectionBlock id="creating" title="Creating a link">
-        <p>Creating a Ghost Link takes three steps on the create page:</p>
+        <p>Creating a Looter Link takes three steps on the create page:</p>
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>
             <strong>Configure</strong> — choose an asset, amount, expiry window, and an optional

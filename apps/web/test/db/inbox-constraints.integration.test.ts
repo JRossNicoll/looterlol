@@ -3,6 +3,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { desc } from "drizzle-orm";
 import postgres from "postgres";
 import * as schema from "../../src/lib/db/schema";
+import { expectDbViolation } from "./pg-assert";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "";
 const run = DATABASE_URL ? describe : describe.skip;
@@ -56,18 +57,28 @@ run("Looter Inbox database isolation and constraints", () => {
 
   it("enforces case-normalized handle uniqueness per network", async () => {
     await db.insert(schema.ghostInboxes).values(inbox());
-    await expect(
+    await expectDbViolation(
       db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), publicEncryptionKey: "B".repeat(43) })),
-    ).rejects.toThrow(/ghost_inboxes_handle_unique|duplicate key/);
+      /ghost_inboxes_handle_unique|duplicate key/,
+    );
     await db.insert(schema.ghostInboxes).values(
       inbox({ id: crypto.randomUUID(), network: "localnet", publicEncryptionKey: "B".repeat(43) }),
     );
   });
 
   it("rejects malformed handles, keys, and non-positive versions", async () => {
-    await expect(db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), normalizedHandle: "bad--handle" }))).rejects.toThrow(/ghost_inboxes_handle_shape|check constraint/);
-    await expect(db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), normalizedHandle: "bob", publicEncryptionKey: "short" }))).rejects.toThrow(/ghost_inboxes_public_key_length|check constraint/);
-    await expect(db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), normalizedHandle: "carol", publicEncryptionKey: "C".repeat(43), keyVersion: 0 }))).rejects.toThrow(/ghost_inboxes_key_version_positive|check constraint/);
+    await expectDbViolation(
+      db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), normalizedHandle: "bad--handle" })),
+      /ghost_inboxes_handle_shape|check constraint/,
+    );
+    await expectDbViolation(
+      db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), normalizedHandle: "bob", publicEncryptionKey: "short" })),
+      /ghost_inboxes_public_key_length|check constraint/,
+    );
+    await expectDbViolation(
+      db.insert(schema.ghostInboxes).values(inbox({ id: crypto.randomUUID(), normalizedHandle: "carol", publicEncryptionKey: "C".repeat(43), keyVersion: 0 })),
+      /ghost_inboxes_key_version_positive|check constraint/,
+    );
   });
 
   it("prevents nonce replay at the storage boundary", async () => {
@@ -79,19 +90,34 @@ run("Looter Inbox database isolation and constraints", () => {
       expiresAt: new Date(Date.now() + 60_000),
     };
     await db.insert(schema.inboxRegistrationNonces).values(value);
-    await expect(db.insert(schema.inboxRegistrationNonces).values(value)).rejects.toThrow(/duplicate key/);
+    await expectDbViolation(
+      db.insert(schema.inboxRegistrationNonces).values(value),
+      /duplicate key/,
+    );
   });
 
   it("deduplicates announcements by creation signature and claim PDA", async () => {
     const first = announcement({ claimPda: "claim-one", creationSignature: "signature-one" });
     await db.insert(schema.inboxAnnouncements).values(first);
-    await expect(db.insert(schema.inboxAnnouncements).values(announcement({ claimPda: "claim-two", creationSignature: first.creationSignature }))).rejects.toThrow(/creation_sig_unique|duplicate key/);
-    await expect(db.insert(schema.inboxAnnouncements).values(announcement({ claimPda: first.claimPda, creationSignature: "signature-two" }))).rejects.toThrow(/claim_pda_unique|duplicate key/);
+    await expectDbViolation(
+      db.insert(schema.inboxAnnouncements).values(announcement({ claimPda: "claim-two", creationSignature: first.creationSignature })),
+      /creation_sig_unique|duplicate key/,
+    );
+    await expectDbViolation(
+      db.insert(schema.inboxAnnouncements).values(announcement({ claimPda: first.claimPda, creationSignature: "signature-two" })),
+      /claim_pda_unique|duplicate key/,
+    );
   });
 
   it("enforces envelope field sizes and cursor ordering", async () => {
-    await expect(db.insert(schema.inboxAnnouncements).values(announcement({ ephemeralPublicKey: "short" }))).rejects.toThrow(/ephemeral_key_length|check constraint/);
-    await expect(db.insert(schema.inboxAnnouncements).values(announcement({ ciphertext: "tiny" }))).rejects.toThrow(/ciphertext_length|check constraint/);
+    await expectDbViolation(
+      db.insert(schema.inboxAnnouncements).values(announcement({ ephemeralPublicKey: "short" })),
+      /ephemeral_key_length|check constraint/,
+    );
+    await expectDbViolation(
+      db.insert(schema.inboxAnnouncements).values(announcement({ ciphertext: "tiny" })),
+      /ciphertext_length|check constraint/,
+    );
     await db.insert(schema.inboxAnnouncements).values(announcement({ claimPda: "claim-page-2", creationSignature: "signature-page-2" }));
     const page = await db.query.inboxAnnouncements.findMany({ orderBy: [desc(schema.inboxAnnouncements.createdAt), desc(schema.inboxAnnouncements.id)], limit: 2 });
     expect(page).toHaveLength(2);

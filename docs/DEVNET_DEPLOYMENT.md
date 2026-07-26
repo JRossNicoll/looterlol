@@ -14,6 +14,11 @@ here. The program is **not independently audited**.
 | **Install Command** | default (`pnpm install`) — leave blank |
 | **Output Directory** | default (`.next`) — leave blank |
 | **Node.js Version** | 22.x |
+| **pnpm version** | 10.6.4 (pinned by root `packageManager`; Vercel honours it via corepack) |
+
+Also enable **"Include files outside the root directory in the Build Step"**
+(Vercel Settings → General). It is on by default for monorepos and is required
+so `apps/web` can reach `packages/*` and the workspace lockfile.
 
 `vercel-build` (in `apps/web/package.json`) builds the workspace packages
 `@ghost-links/shared` and `@ghost-links/sdk` (their `dist/`) **before**
@@ -95,6 +100,41 @@ secrets in `.env.example` or in the repo.
    `"network":"devnet"` and `"rpcHealthy":true`, and that the create page shows
    the **DEVNET BETA** banner and a working "Review transfer" flow with a
    funded devnet wallet.
+
+## Choosing an RPC endpoint
+
+`NEXT_PUBLIC_SOLANA_RPC_URL` is a **public** value: Next.js inlines every
+`NEXT_PUBLIC_*` variable into the client bundle, and the browser connects to
+the RPC directly. Consequences:
+
+- **Do not** put a provider URL that embeds an API key (e.g.
+  `https://solana-devnet.g.alchemy.com/v2/<KEY>`) in `NEXT_PUBLIC_SOLANA_RPC_URL`
+  unless you accept that the key is public and rate-limited/abusable by anyone.
+  Treat such a key as disposable, restrict it by allowed origin/domain in the
+  provider dashboard, and rotate it if it leaks.
+- The safe default for the public devnet beta is the free public endpoint
+  `https://api.devnet.solana.com` (used in the table above).
+- If you want a keyed provider without exposing the key, that requires a
+  server-side RPC proxy route — **not implemented today**; treat it as future
+  work rather than assuming the key is hidden.
+
+The same applies to `SOLANA_WS_URL` when a websocket URL embeds a key: it is
+server-side only today (the indexer uses it), so it is not inlined into the
+bundle, but keep it out of any `NEXT_PUBLIC_*` variable.
+
+## Running the Anchor suite after a devnet deploy
+
+`anchor test` deploys the program using `target/deploy/ghost_links-keypair.json`
+and the program asserts its own `declare_id!`. A devnet deploy overwrites that
+file with the devnet keypair, so a later `anchor test` fails every case with
+`DeclaredProgramIdMismatch (0x1004)`. Restore the committed localnet dev key
+first:
+
+```bash
+cp programs/ghost_links/keys/ghost_links-dev-keypair.json target/deploy/ghost_links-keypair.json
+anchor keys list   # must print 3tcaWbzR56FekYwHmFhezxmBdtHNV8sBezcTZz95VjHy
+anchor build && anchor test
+```
 
 ## Caveats / remaining blockers
 

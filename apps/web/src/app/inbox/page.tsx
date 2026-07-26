@@ -31,9 +31,10 @@ export default function InboxPage() {
           })}
         </div>
         <InlineAlert tone="warning" title="Accurate privacy boundary">
-          Final Looter Link settlement remains visible on Solana. Timing, amounts, sender knowledge,
-          destination-wallet reuse, RPC metadata, and browser compromise can still link activity.
-          This is not a mixer or a zero-knowledge anonymity pool.
+          Looter Inbox encrypts payment discovery, but Solana transactions and surrounding metadata
+          remain public. Final Looter Link settlement remains visible on Solana. Timing, amounts,
+          sender knowledge, destination-wallet reuse, RPC metadata, and browser compromise can
+          still link activity. This is not a mixer or a zero-knowledge anonymity pool.
         </InlineAlert>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Link href="/inbox/create" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Clock, Link2, Lock, Send, ShieldCheck, Wallet } from "lucide-react";
 import { NetworkBadge } from "@/components/ghost-links/network-badge";
 import { GhostLinksLogo } from "@/components/ghost-links/ghost-links-logo";
+import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
 import { displayNetwork, programAddress } from "@/lib/ghost-links/app-config";
 import { truncateAddress } from "@/lib/ghost-links/formatting";
 import { BRANDING } from "@ghost-links/shared";
@@ -14,7 +15,10 @@ export default function HomePage() {
     <main>
       {/* Hero */}
       <section className="border-b border-border">
-        <div className="mx-auto grid max-w-6xl gap-14 px-4 py-20 sm:px-6 md:py-28 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-center lg:gap-20">
+        <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+          <FlowStatusBanner />
+        </div>
+        <div className="mx-auto grid max-w-6xl gap-14 px-4 pb-20 pt-6 sm:px-6 md:pb-28 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-center lg:gap-20">
           <div className="max-w-2xl">
             <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent/20 bg-accent/5 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
               <span className="flex size-5 items-center justify-center rounded-full border border-accent/25 bg-accent/10">

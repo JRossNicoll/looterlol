@@ -44,8 +44,9 @@ export function FlowStatusBanner() {
 
       {degraded ? (
         <div
-          role="status"
-          aria-live="polite"
+          role="alert"
+          aria-live="assertive"
+          aria-label="Solana network unavailable"
           className="flex items-start gap-2.5 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs"
         >
           <WifiOff className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden="true" />

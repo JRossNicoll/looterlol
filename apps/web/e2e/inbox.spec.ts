@@ -6,7 +6,12 @@ test("Inbox landing and create pages show accurate privacy boundaries", async ({
   await expect(page.getByText(/not a mixer/i)).toBeVisible();
   await expect(page.getByText(/final Looter Link settlement remains visible/i)).toBeVisible();
 
-  const privacyBoundary = await page.getByRole("status").boundingBox();
+  // Target the privacy notice specifically: other status regions (e.g. the
+  // network-unavailable banner) may also be present.
+  const privacyBoundary = await page
+    .getByRole("status")
+    .filter({ hasText: /Accurate privacy boundary/i })
+    .boundingBox();
   const primaryAction = await page.getByRole("link", { name: "Create a Looter Inbox" }).boundingBox();
   expect(privacyBoundary).not.toBeNull();
   expect(primaryAction).not.toBeNull();

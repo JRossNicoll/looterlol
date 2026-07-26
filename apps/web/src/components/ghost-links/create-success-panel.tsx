@@ -45,14 +45,14 @@ export function CreateSuccessPanel({
 }: CreateSuccessPanelProps) {
   return (
     <section
-      aria-label="Ghost Link created"
+      aria-label="Looter Link created"
       className={cn('flex flex-col gap-5 rounded-lg border border-border bg-surface p-5', className)}
     >
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-11 items-center justify-center rounded-full border border-success/40 bg-success/10">
           <Check className="size-5 text-success" aria-hidden="true" />
         </span>
-        <h2 className="text-lg font-semibold tracking-tight">Ghost Link created</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Looter Link created</h2>
         <p className="text-sm text-text-secondary">
           <span className="font-mono font-semibold text-foreground">{amountFormatted}</span>{' '}
           {symbol} is escrowed and ready to claim.
@@ -81,7 +81,7 @@ export function CreateSuccessPanel({
           {qrDownloadHref ? (
             <a
               href={qrDownloadHref}
-              download="ghost-link-qr.png"
+              download="looter-link-qr.png"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-raised px-4 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
             >
               <QrCode className="size-4" aria-hidden="true" />
