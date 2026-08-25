@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils'
 import type { TokenOption } from '@/lib/ghost-links/types'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { NATIVE_SOL_SENTINEL } from '@ghost-links/shared'
+import { SolanaMark } from './solana-mark'
 
 type TokenSelectorProps = {
   tokens: TokenOption[]
@@ -13,6 +15,16 @@ type TokenSelectorProps = {
 }
 
 function TokenIcon({ token }: { token: TokenOption }) {
+  if (token.mint === NATIVE_SOL_SENTINEL) {
+    return (
+      <span
+        aria-hidden="true"
+        className="flex size-6 items-center justify-center rounded-full border border-border bg-[#0b0d0c]"
+      >
+        <SolanaMark className="w-[13px]" />
+      </span>
+    )
+  }
   if (token.iconUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
