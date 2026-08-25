@@ -450,7 +450,7 @@ function CreateFlow() {
             </InlineAlert>
           ) : !wallet.connected ? (
             <InlineAlert tone="info" title="Wallet not connected">
-              Connect a Solana wallet to fund a {BRANDING.linksProductName}. You can configure the transfer first.
+              Connect a Solana wallet to fund a Looter Link. You can configure the transfer first.
             </InlineAlert>
           ) : null}
 
