@@ -52,7 +52,7 @@ export function ClaimCard({
     <article
       aria-label={`Looter Link for ${claim.amountFormatted} ${claim.symbol}`}
       className={cn(
-        'flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-border-strong',
+        'flex flex-col gap-4 surface-raise rounded-lg border border-border bg-surface transition-colors hover:border-border-strong p-4 transition-colors hover:border-border-strong',
         className,
       )}
     >
@@ -117,7 +117,7 @@ export function ClaimCard({
         <button
           type="button"
           onClick={() => onView(claim)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
         >
           <Eye className="size-3.5" aria-hidden="true" />
           View
@@ -131,7 +131,7 @@ export function ClaimCard({
           <button
             type="button"
             onClick={() => onRefund(claim)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-xs font-medium text-warning transition-colors hover:bg-warning/20"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-2.5 text-xs font-medium text-warning transition-colors hover:bg-warning/20"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             Refund
@@ -142,7 +142,7 @@ export function ClaimCard({
           <button
             type="button"
             onClick={() => onExportRecovery(claim)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
           >
             <Download className="size-3.5" aria-hidden="true" />
             Export Recovery

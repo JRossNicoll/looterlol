@@ -178,9 +178,9 @@ function DashboardController() {
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {/* Recovery toolbar + public/private distinction */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+      <div className="flex flex-col gap-3 surface-raise rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs leading-relaxed text-text-muted">
             <span className="text-text-secondary">Public on-chain claim records</span> are read
@@ -193,7 +193,7 @@ function DashboardController() {
             <button
               type="button"
               onClick={exportRecovery}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface-raised px-3 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
             >
               <Download className="size-3.5" aria-hidden="true" />
               Export recovery
@@ -201,7 +201,7 @@ function DashboardController() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface-raised px-3 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
             >
               <Upload className="size-3.5" aria-hidden="true" />
               Import recovery

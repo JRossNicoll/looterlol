@@ -125,12 +125,12 @@ export function DashboardView({
   }
 
   return (
-    <div className={cn('flex flex-col gap-5', className)}>
+    <div className={cn('flex flex-col gap-4', className)}>
       {/* Tabs */}
       <div
         role="tablist"
         aria-label="Filter links by status"
-        className="flex w-full gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1"
+        className="flex w-full gap-1 overflow-x-auto surface-raise rounded-lg border border-border bg-surface p-1"
       >
         {TABS.map((t) => (
           <button
@@ -140,7 +140,7 @@ export function DashboardView({
             aria-selected={tab === t.id}
             onClick={() => onChangeTab(t.id)}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs transition-colors',
+              'flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs transition-colors',
               tab === t.id
                 ? 'bg-surface-raised font-medium text-foreground'
                 : 'text-text-secondary hover:text-foreground',

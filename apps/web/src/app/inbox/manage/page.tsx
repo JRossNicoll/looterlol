@@ -175,7 +175,7 @@ export default function ManageInboxPage() {
       <div className="space-y-6">
       {!keys.length ? <InlineAlert tone="warning" title="No local Inbox key">Create an Inbox here or import an encrypted recovery file. The server cannot return a recipient-specific payment list.</InlineAlert> : null}
       {latest ? (
-        <section className="rounded-lg border border-border bg-surface p-5">
+        <section className="surface-raise rounded-lg border border-border bg-surface p-4">
           <div className="grid gap-3 text-sm sm:grid-cols-2">
             <div><span className="text-text-muted">Handle</span><p className="font-medium">@{latest.handle}</p></div>
             <div><span className="text-text-muted">Public key fingerprint</span><p className="font-mono">{latest.publicEncryptionKey.slice(0, 10)}…{latest.publicEncryptionKey.slice(-8)}</p></div>
@@ -203,7 +203,7 @@ export default function ManageInboxPage() {
         <p className="mt-1 text-xs text-text-muted">The service did not select these records for your Inbox. This browser scanned the recipient-agnostic feed and decrypted matches locally.</p>
         <div className="mt-4 grid gap-3">
           {discoveries.map(({ payload, announcementId, discoveredAt }) => (
-            <article key={payload.claimPda} className="rounded-lg border border-border bg-surface p-4">
+            <article key={payload.claimPda} className="surface-raise rounded-lg border border-border bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="font-mono text-sm">{payload.amountRaw} raw units</p><p className="text-xs text-text-muted">{payload.privateNote ?? "No private note"}</p></div>
                 <button type="button" onClick={() => { window.location.href = `/claim/${payload.claimPda}#${payload.bearerSeed}`; }} className="h-9 rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground">Claim to a wallet</button>

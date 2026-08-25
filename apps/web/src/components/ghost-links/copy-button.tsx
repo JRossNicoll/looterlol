@@ -39,7 +39,7 @@ export function CopyButton({ value, onCopy, label = 'Copy', className }: CopyBut
       type="button"
       onClick={handleClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground',
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground',
         copied && 'border-success/40 text-success',
         className,
       )}

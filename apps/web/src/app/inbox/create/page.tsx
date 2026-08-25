@@ -83,7 +83,7 @@ export default function CreateInboxPage() {
       <PageHeader title="Create a Looter Inbox" description="Generate a separate local encryption identity and bind its public key to a handle with your wallet signature." />
       <FlowStatusBanner />
       {state === "done" ? (
-        <div className="flex flex-col gap-4 rounded-lg border border-accent/30 bg-surface p-5">
+        <div className="flex flex-col gap-4 rounded-lg border border-accent/30 bg-surface p-4">
           <h2 className="text-lg font-semibold">https://looter.lol/{handle}</h2>
           <p className="text-sm text-text-secondary">Registration and encrypted local key storage both succeeded in this browser.</p>
           <button type="button" onClick={downloadRecovery} className="h-10 rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground">Download encrypted recovery file</button>
@@ -93,7 +93,7 @@ export default function CreateInboxPage() {
           </InlineAlert>
         </div>
       ) : (
-        <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
+        <div className="flex flex-col gap-4 surface-raise rounded-lg border border-border bg-surface p-4">
           <label className="flex flex-col gap-2 text-xs font-medium text-text-secondary">
             Handle
             <div className="flex rounded-md border border-border bg-surface-raised focus-within:border-accent">

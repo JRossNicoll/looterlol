@@ -38,6 +38,15 @@
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
+  /* One rail. Chrome and content share this datum on every route, so the
+     wordmark, page title, card edge and legal strip all land on one line. */
+  --container-rail: 64rem;
+
+  /* One motion pair. Everything that moves uses these, so the whole UI
+     settles at the same rate instead of each control easing differently. */
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --duration-ui: 140ms;
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -85,7 +94,59 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 26%, transparent);
+    color: var(--foreground);
+  }
+  /* Interactive surfaces settle on one duration/easing rather than the
+     browser default, which is what makes the UI feel deliberate. */
+  a,
+  button,
+  select,
+  input,
+  textarea,
+  [role="button"],
+  [role="radio"],
+  [role="tab"],
+  [role="option"] {
+    transition-timing-function: var(--ease-ui);
+    transition-duration: var(--duration-ui);
+  }
+  /* Amounts, fees and addresses must not reflow as digits change. */
+  .font-mono,
+  input[inputmode="decimal"] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@utility surface-raise {
+  /* A single hairline of light along the top edge. This is the difference
+     between a flat rectangle and something that reads as a physical panel. */
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+
+/* Scrollbars in the app's own palette; the default light-grey bars on a
+   near-black page are the loudest "unfinished" tell there is. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid var(--background);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

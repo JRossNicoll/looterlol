@@ -35,7 +35,7 @@ type ExplorerLinkProps = {
  */
 export function ExplorerLink({ href, label = 'View on explorer', className }: ExplorerLinkProps) {
   const base =
-    'inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs transition-colors'
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs transition-colors'
   if (!href) {
     return (
       <span className={cn(base, 'cursor-not-allowed text-text-muted opacity-70', className)}>

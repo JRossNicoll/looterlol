@@ -147,7 +147,7 @@ export function ClaimPanel({
   return (
     <section
       aria-label="Claim a Looter Link"
-      className={cn('overflow-hidden rounded-lg border border-border bg-surface', className)}
+      className={cn('overflow-hidden surface-raise rounded-lg border border-border bg-surface', className)}
     >
       {/* Panel header */}
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -158,7 +158,7 @@ export function ClaimPanel({
         <NetworkBadge network={network} />
       </div>
 
-      <div className="flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex flex-col gap-4 p-4">
         {state === 'loading' ? (
           <div className="flex flex-col items-center gap-3 py-10" role="status" aria-live="polite">
             <Loader2 className="size-5 animate-spin text-accent" aria-hidden="true" />
@@ -360,7 +360,7 @@ export function ClaimPanel({
             </fieldset>
 
             {/* Transaction summary */}
-            <dl className="flex flex-col rounded-md border border-border bg-surface-raised px-3 py-1.5">
+            <dl className="flex flex-col border-t border-border pt-3">
               <SummaryRow
                 label="You receive"
                 value={`${claim.amountFormatted} ${claim.symbol}`}

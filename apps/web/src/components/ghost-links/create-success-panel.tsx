@@ -46,7 +46,7 @@ export function CreateSuccessPanel({
   return (
     <section
       aria-label="Looter Link created"
-      className={cn('flex flex-col gap-5 rounded-lg border border-border bg-surface p-5', className)}
+      className={cn('flex flex-col gap-4 surface-raise rounded-lg border border-border bg-surface p-4', className)}
     >
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-11 items-center justify-center rounded-full border border-success/40 bg-success/10">
@@ -59,7 +59,7 @@ export function CreateSuccessPanel({
         </p>
       </div>
 
-      <dl className="flex flex-col rounded-md border border-border bg-surface-raised px-3 py-1.5">
+      <dl className="flex flex-col border-t border-border pt-3">
         <SummaryRow label="Amount" value={`${amountFormatted} ${symbol}`} emphasized mono />
         <SummaryRow label="Expiry" value={expiresAtLabel} />
         <div className="flex items-center justify-between gap-4 py-1.5">

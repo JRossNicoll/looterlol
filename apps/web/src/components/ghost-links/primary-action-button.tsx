@@ -106,7 +106,8 @@ export function PrimaryActionButton({ state, onClick, className }: PrimaryAction
       disabled={c.disabled}
       aria-live="polite"
       className={cn(
-        'inline-flex h-12 w-full items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors',
+        'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors',
+        'active:translate-y-px disabled:active:translate-y-0',
         'disabled:cursor-not-allowed disabled:opacity-70',
         toneClasses[c.tone],
         className,

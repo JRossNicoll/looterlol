@@ -13,10 +13,10 @@ export default function HomePage() {
     <main>
       {/* Hero */}
       <section className="border-b border-border">
-        <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <div className="mx-auto max-w-rail px-4 pt-6 sm:px-6">
           <FlowStatusBanner />
         </div>
-        <div className="mx-auto grid max-w-6xl gap-14 px-4 pb-20 pt-6 sm:px-6 md:pb-28 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-center lg:gap-20">
+        <div className="mx-auto grid max-w-rail gap-12 px-4 pb-14 pt-6 sm:px-6 md:pb-20 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-center lg:gap-20">
           <div className="max-w-2xl">
             <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent/20 bg-accent/5 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
               <span className="flex size-5 items-center justify-center rounded-full border border-accent/25 bg-accent/10">
@@ -26,14 +26,14 @@ export default function HomePage() {
                 Non-custodial Solana escrow
               </span>
             </div>
-            <h1 className="mt-7 max-w-[13ch] text-[38px] font-semibold leading-[1.04] tracking-[-0.035em] text-balance sm:text-[48px] md:text-[58px]">
+            <h1 className="mt-6 max-w-[13ch] text-[38px] font-semibold leading-[1.04] tracking-[-0.035em] text-balance sm:text-[48px] md:text-[58px]">
               Send crypto with a <span className="text-accent">link.</span>
             </h1>
-            <p className="mt-6 max-w-lg text-sm leading-7 text-text-secondary md:text-base">
+            <p className="mt-5 max-w-lg text-sm leading-7 text-text-secondary md:text-base">
               Deposit SOL or supported tokens into a non-custodial escrow and share a one-time
               claim link. The recipient chooses the wallet that receives the funds.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 href="/create"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-5 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-strong"
@@ -57,9 +57,9 @@ export default function HomePage() {
 
       {/* How it works */}
       <section id="how-it-works" className="border-b border-border">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-rail px-4 py-14 sm:px-6">
           <h2 className="text-xl font-semibold tracking-tight md:text-2xl">How it works</h2>
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
             {[
               {
                 icon: Lock,
@@ -82,7 +82,7 @@ export default function HomePage() {
             ].map((item) => (
               <div
                 key={item.step}
-                className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5"
+                className="flex flex-col gap-3 surface-raise rounded-lg border border-border bg-surface p-4"
               >
                 <div className="flex items-center justify-between">
                   <span className="flex size-9 items-center justify-center rounded-md border border-border bg-surface-raised">
@@ -100,7 +100,7 @@ export default function HomePage() {
 
       {/* Security information */}
       <section>
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-rail px-4 py-14 sm:px-6">
           <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-sm">
               <h2 className="text-xl font-semibold tracking-tight md:text-2xl">

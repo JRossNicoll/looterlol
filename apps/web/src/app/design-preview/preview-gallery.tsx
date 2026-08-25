@@ -84,7 +84,7 @@ export function PreviewGallery() {
               <li key={s.id} className="shrink-0">
                 <a
                   href={`#${s.id}`}
-                  className="block whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+                  className="flex h-8 items-center whitespace-nowrap rounded-md px-2.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
                 >
                   {s.label}
                 </a>
@@ -100,7 +100,7 @@ export function PreviewGallery() {
           title="Create form"
           description="Configure step with wallet connected and a valid amount entered."
         >
-          <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
+          <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
             <StepIndicator steps={['Configure', 'Review', 'Share']} current={0} />
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-text-secondary">Asset</span>

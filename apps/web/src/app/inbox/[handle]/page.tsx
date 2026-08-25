@@ -173,7 +173,7 @@ export default function InboxSendPage() {
     <PageContainer width="narrow">
       <PageHeader title={`Send to @${profile.handle}`} description="Create a fresh one-time Looter Link and deliver its encrypted claim package to this Inbox." />
       <FlowStatusBanner />
-      <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
+      <div className="flex flex-col gap-4 surface-raise rounded-lg border border-border bg-surface p-4">
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <dt className="text-text-muted">Verified owner</dt><dd className="text-right font-mono">{profile.ownerWallet.slice(0, 5)}…{profile.ownerWallet.slice(-5)}</dd>
           <dt className="text-text-muted">Network</dt><dd className="text-right font-mono">{profile.network}</dd>

@@ -20,8 +20,8 @@ const navItems = [
 ]
 
 /**
- * Shared application header. The wallet control is a visual placeholder —
- * the integrating application supplies real status and handlers.
+ * Shared application header. Sits on the shared `max-w-rail` datum so the
+ * wordmark lines up with page content and the footer.
  */
 export function AppHeader() {
   const pathname = usePathname()
@@ -30,14 +30,14 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-rail items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-md"
+            className="flex items-center gap-2 rounded-md py-2"
             onClick={() => setMenuOpen(false)}
           >
-            <GhostLinksLogo size={36} />
+            <GhostLinksLogo size={28} />
             <span className="text-sm font-semibold tracking-tight">{BRANDING.productName}</span>
           </Link>
 
@@ -48,7 +48,7 @@ export function AppHeader() {
                 href={item.href}
                 aria-current={pathname === item.href ? 'page' : undefined}
                 className={cn(
-                  'rounded-md px-2.5 py-1.5 text-xs transition-colors',
+                  'inline-flex h-8 items-center rounded-md px-2.5 text-xs transition-colors',
                   pathname?.startsWith(item.href)
                     ? 'bg-surface-raised text-foreground'
                     : 'text-text-secondary hover:bg-surface-hover hover:text-foreground',
@@ -86,7 +86,7 @@ export function AppHeader() {
           aria-label="Mobile navigation"
           className="border-t border-border bg-background md:hidden"
         >
-          <div className="flex flex-col gap-1 px-4 py-3">
+          <div className="flex flex-col gap-1 px-4 py-3 sm:px-6">
             {navItems.map((item) => (
               <Link
                 key={item.href}
@@ -94,7 +94,7 @@ export function AppHeader() {
                 onClick={() => setMenuOpen(false)}
                 aria-current={pathname === item.href ? 'page' : undefined}
                 className={cn(
-                  'rounded-md px-3 py-2 text-sm transition-colors',
+                  '-mx-3 rounded-md px-3 py-2 text-sm transition-colors',
                   pathname?.startsWith(item.href)
                     ? 'bg-surface-raised text-foreground'
                     : 'text-text-secondary hover:bg-surface-hover hover:text-foreground',

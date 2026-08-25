@@ -25,14 +25,14 @@ export function WalletControl({
           </span>
         ) : null}
         <div className="flex items-center overflow-hidden rounded-md border border-border bg-surface-raised">
-          <span className="flex items-center gap-2 px-2.5 py-1.5">
+          <span className="flex h-8 items-center gap-2 px-2.5">
             <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
             <span className="font-mono text-xs text-foreground">{truncateAddress(address)}</span>
           </span>
           <button
             type="button"
             onClick={onDisconnect}
-            className="border-l border-border px-2 py-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="flex h-8 items-center border-l border-border px-2 text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
           >
             <LogOut className="size-3.5" aria-hidden="true" />
             <span className="sr-only">Disconnect wallet</span>

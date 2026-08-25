@@ -25,7 +25,7 @@ export function FlowStatusBanner() {
   if (!showDevnet && !degraded) return null;
 
   return (
-    <div className="mb-6 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {showDevnet ? (
         <div
           role="note"

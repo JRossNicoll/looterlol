@@ -22,7 +22,7 @@ export default function InboxPage() {
           ].map(([Icon, title, body]) => {
             const ItemIcon = Icon as typeof Wallet;
             return (
-              <article key={String(title)} className="rounded-lg border border-border bg-surface p-5">
+              <article key={String(title)} className="surface-raise rounded-lg border border-border bg-surface p-4">
                 <ItemIcon className="mb-3 size-5 text-accent" aria-hidden="true" />
                 <h2 className="text-sm font-semibold">{String(title)}</h2>
                 <p className="mt-2 text-xs leading-relaxed text-text-secondary">{String(body)}</p>

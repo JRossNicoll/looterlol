@@ -94,7 +94,7 @@ export function TokenSelector({ tokens, selectedMint, onSelectToken, className }
         aria-expanded={open}
         aria-controls={listboxId}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-12 w-full items-center justify-between gap-3 rounded-md border border-border bg-surface-raised px-3 text-left transition-colors hover:border-border-strong"
+        className="flex h-11 w-full items-center justify-between gap-3 rounded-md border border-border bg-surface-raised px-3 text-left transition-colors hover:border-border-strong"
       >
         {selected ? (
           <span className="flex min-w-0 items-center gap-2.5">

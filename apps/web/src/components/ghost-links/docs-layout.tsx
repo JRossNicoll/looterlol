@@ -19,7 +19,7 @@ type DocsLayoutProps = {
  */
 export function DocsLayout({ title, description, sections, children }: DocsLayoutProps) {
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 md:py-12">
+    <main className="mx-auto w-full max-w-rail px-4 py-8 sm:px-6 md:py-12">
       <header className="mb-8 flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-3xl">{title}</h1>
         {description ? (
@@ -41,7 +41,7 @@ export function DocsLayout({ title, description, sections, children }: DocsLayou
                 <li key={section.id} className="shrink-0">
                   <a
                     href={`#${section.id}`}
-                    className="block whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+                    className="flex h-8 items-center whitespace-nowrap rounded-md px-2.5 text-xs text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
                   >
                     {section.label}
                   </a>

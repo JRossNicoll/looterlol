@@ -459,7 +459,7 @@ function CreateFlow() {
           type="button"
           onClick={resetFlow}
           disabled={!acknowledged}
-          className="self-center rounded-md px-3 py-1.5 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-8 items-center self-center rounded-md px-3 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
           Create another {BRANDING.linksProductName}
         </button>
@@ -472,7 +472,7 @@ function CreateFlow() {
       <StepIndicator steps={STEPS} current={step} />
 
       {step === 0 ? (
-        <div className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5">
+        <div className="flex flex-col gap-4 surface-raise rounded-lg border border-border bg-surface p-4">
           {configUnavailable ? (
             <InlineAlert tone="warning" title="Service temporarily unavailable">
               The app could not reach its Solana network. Creating a link is disabled until the
@@ -552,7 +552,7 @@ function CreateFlow() {
               setStep(0);
             }}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1.5 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 self-start rounded-md px-2.5 text-xs text-text-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             Back to configure

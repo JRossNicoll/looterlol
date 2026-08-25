@@ -42,7 +42,7 @@ export function AmountInput({
 
       <div
         className={cn(
-          'flex items-center gap-2 rounded-md border bg-surface-raised px-3 transition-colors focus-within:border-accent/60',
+          'flex h-11 items-center gap-2 rounded-md border bg-surface-raised px-3 transition-colors focus-within:border-accent/60',
           error ? 'border-danger/60' : 'border-border',
         )}
       >
@@ -60,14 +60,14 @@ export function AmountInput({
           placeholder="0.0"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
-          className="h-14 w-full min-w-0 bg-transparent font-mono text-2xl font-semibold text-foreground outline-none placeholder:text-text-muted"
+          className="h-full w-full min-w-0 bg-transparent font-mono text-xl font-semibold text-foreground outline-none placeholder:text-text-muted"
         />
         <span className="shrink-0 font-mono text-sm text-text-secondary">{symbol}</span>
         {onMax ? (
           <button
             type="button"
             onClick={onMax}
-            className="shrink-0 rounded border border-border px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-foreground"
+            className="inline-flex h-7 shrink-0 items-center rounded border border-border px-2 text-[11px] font-medium text-text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-foreground"
           >
             Max
           </button>

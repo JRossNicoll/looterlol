@@ -37,7 +37,7 @@ export function TransactionSummary({ data, className, title = 'Transfer summary'
   return (
     <section
       aria-label={title}
-      className={cn('rounded-lg border border-border bg-surface p-4', className)}
+      className={cn('surface-raise rounded-lg border border-border bg-surface p-4', className)}
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-xs font-medium uppercase tracking-wider text-text-muted">{title}</h2>
