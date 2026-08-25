@@ -203,6 +203,23 @@ SPL claim `3cAR8mnqkG56uhVjVtrstZUgo6CnvWAWqdWBC5iSQSHqWtmE9Rj1sBD4DzuzDVta3MaNu
   mint allowlisted on-chain is a throwaway devnet test mint that only the admin
   holds, so listing it would show every other user a 0 balance. To offer a real
   SPL asset: allowlist its mint on-chain, then set `SUPPORTED_SPL_TOKENS`.
-- **No database yet.** `DATABASE_URL` is not configured, so dashboard history
-  and every Inbox route return a clean `503 Inbox database unavailable`.
-  Create / claim / refund work without it (chain-first).
+- **Database: Neon Postgres, provisioned via the Vercel Marketplace.** The
+  resource is `neon-charcoal-garden` (free plan, `iad1`, Neon Auth disabled —
+  Looter authenticates with wallet signatures, not Neon). It sets
+  `DATABASE_URL` plus the usual `POSTGRES_*` aliases across Production,
+  Preview and Development; the app reads `DATABASE_URL` only.
+
+  Both migrations are applied. Run DDL over `DATABASE_URL_UNPOOLED` — the
+  pooled endpoint is for queries:
+
+  ```bash
+  DATABASE_URL="$DATABASE_URL_UNPOOLED" pnpm --filter @ghost-links/web db:migrate
+  ```
+
+  Env vars are injected at deploy time, so a **redeploy is required** after
+  provisioning; until then the routes keep returning `503`.
+
+  Verified after redeploy: `inbox/registration-challenge` returns a live nonce
+  bound to the devnet genesis hash, `inbox/resolve/<unknown>` returns a clean
+  `404 Looter Inbox not found`, and the 13 database integration tests pass
+  against the real instance (they skip when `DATABASE_URL` is unset).
