@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams, type ReadonlyURLSearchParams } from "next/navigation";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
@@ -58,6 +59,32 @@ type CreatedLink = {
   expiresAtLabel: string;
 };
 
+
+/**
+ * Prefill from the home-page quick start (/create?asset=&amount=&expiry=).
+ * Every value is re-validated here — a query string is untrusted input, and
+ * these only seed the form; the real amount/fee/expiry checks still run below.
+ */
+function prefillMint(params: ReadonlyURLSearchParams): string {
+  const asset = params.get("asset");
+  if (!asset || asset === "SOL") return NATIVE_SOL_SENTINEL;
+  try {
+    return new PublicKey(asset).toBase58();
+  } catch {
+    return NATIVE_SOL_SENTINEL;
+  }
+}
+
+function prefillAmount(params: ReadonlyURLSearchParams): string {
+  const amount = params.get("amount") ?? "";
+  return /^\d+(\.\d+)?$/.test(amount) ? amount : "";
+}
+
+function prefillExpiry(params: ReadonlyURLSearchParams): ExpiryOption {
+  const expiry = params.get("expiry");
+  return EXPIRATION_OPTIONS.some((o) => o.id === expiry) ? (expiry as ExpiryOption) : "24h";
+}
+
 export default function CreatePage() {
   return (
     <PageContainer width="narrow">
@@ -66,7 +93,9 @@ export default function CreatePage() {
         description="Escrow SOL or a supported token behind a one-time claim link. The link expires automatically and unclaimed funds return to you."
       />
       <FlowStatusBanner />
-      <CreateFlow />
+      <Suspense fallback={null}>
+        <CreateFlow />
+      </Suspense>
     </PageContainer>
   );
 }
@@ -76,10 +105,11 @@ function CreateFlow() {
   const wallet = useWallet();
   const { setVisible } = useWalletModal();
 
+  const searchParams = useSearchParams();
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [mint, setMint] = useState<string>(NATIVE_SOL_SENTINEL);
-  const [amount, setAmount] = useState("");
-  const [expiry, setExpiry] = useState<ExpiryOption>("24h");
+  const [mint, setMint] = useState<string>(() => prefillMint(searchParams));
+  const [amount, setAmount] = useState(() => prefillAmount(searchParams));
+  const [expiry, setExpiry] = useState<ExpiryOption>(() => prefillExpiry(searchParams));
   const [note, setNote] = useState("");
   const [saveLocally, setSaveLocally] = useState(true);
   const [stage, setStage] = useState<TransactionStage>("idle");

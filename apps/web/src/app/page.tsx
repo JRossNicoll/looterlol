@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, Clock, Link2, Lock, Send, ShieldCheck, Wallet } from "lucide-react";
-import { NetworkBadge } from "@/components/ghost-links/network-badge";
-import { GhostLinksLogo } from "@/components/ghost-links/ghost-links-logo";
 import { FlowStatusBanner } from "@/components/ghost-links/flow-status-banner";
-import { displayNetwork, programAddress } from "@/lib/ghost-links/app-config";
+import { HeroQuickStart } from "@/components/ghost-links/hero-quick-start";
+import { programAddress } from "@/lib/ghost-links/app-config";
 import { truncateAddress } from "@/lib/ghost-links/formatting";
 import { BRANDING } from "@ghost-links/shared";
 
 export default function HomePage() {
-  const network = displayNetwork();
   const program = programAddress();
 
   return (
@@ -52,47 +50,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Static interface preview — clearly labelled, not functional */}
-          <div className="w-full max-w-md lg:ml-auto" aria-label="Interface preview">
-            <div className="rounded-lg border border-border bg-surface shadow-2xl">
-              <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <GhostLinksLogo size={16} />
-                  <span className="text-xs font-medium">New Looter Link</span>
-                </div>
-                <NetworkBadge network={network} />
-              </div>
-              <div className="flex flex-col gap-3 p-4">
-                <div className="flex items-center justify-between rounded-md border border-border bg-surface-raised px-3 py-2.5">
-                  <span className="text-xs text-text-muted">Asset</span>
-                  <span className="font-mono text-sm font-medium">SOL</span>
-                </div>
-                <div className="flex items-center justify-between rounded-md border border-border bg-surface-raised px-3 py-2.5">
-                  <span className="text-xs text-text-muted">Amount</span>
-                  <span className="font-mono text-sm font-medium">2.5 SOL</span>
-                </div>
-                <div className="flex items-center justify-between rounded-md border border-border bg-surface-raised px-3 py-2.5">
-                  <span className="text-xs text-text-muted">Expires</span>
-                  <span className="text-sm">24 hours</span>
-                </div>
-                <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-xs text-text-muted">Recipient receives</span>
-                    <span className="font-mono text-sm font-semibold">2.5 SOL</span>
-                  </div>
-                </div>
-                <div
-                  className="mt-1 flex h-10 items-center justify-center rounded-md bg-accent text-sm font-medium text-accent-foreground opacity-90"
-                  aria-hidden="true"
-                >
-                  Review transfer
-                </div>
-                <p className="text-center text-[10px] text-text-muted">
-                  Interface preview — illustration only, not live data
-                </p>
-              </div>
-            </div>
-          </div>
+          {/* Real quick-start form — carries values into /create */}
+          <HeroQuickStart />
         </div>
       </section>
 

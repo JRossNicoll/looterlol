@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <style>
+    /* Browser tabs can be light or dark, so the neutral link follows the tab. */
+    .n0 { stop-color: #202622; }
+    .n1 { stop-color: #0b0d0c; }
+    @media (prefers-color-scheme: dark) {
+      .n0 { stop-color: #f4f7f4; }
+      .n1 { stop-color: #8f9c93; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="0.75" y2="1">
+      <stop offset="0%" stop-color="#b4ffbf"/><stop offset="100%" stop-color="#4ed065"/>
+    </linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2="0.75" y2="1">
+      <stop offset="0%" class="n0"/><stop offset="100%" class="n1"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(24 24) rotate(-14) scale(1.1) translate(-24 -24)" fill="none" stroke-width="7.5" stroke-linecap="round">
+    <path d="M -6 -11 L -6 4 A 6 6 0 0 0 6 4 L 6 -11" transform="translate(24.45 16.38) rotate(215)" stroke="url(#a)"/>
+    <path d="M -6 -11 L -6 4 A 6 6 0 0 0 6 4 L 6 -11" transform="translate(23.55 31.62) rotate(35)" stroke="url(#n)"/>
+    <path d="M 6 -11 L 6 4" transform="translate(24.45 16.38) rotate(215)" stroke="url(#a)"/>
+  </g>
+</svg>

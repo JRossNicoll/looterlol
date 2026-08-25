@@ -105,3 +105,39 @@ test("docs and security pages render", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Security", exact: true })).toBeVisible();
   await expect(page.getByText(/does not provide cryptographic unlinkability/i)).toBeVisible();
 });
+
+test("home quick-start carries its values into the create page", async ({ page }) => {
+  await mockConfigAndTokens(page);
+  await page.goto("/");
+
+  // The hero card is a real form, not an illustration.
+  const amount = page.getByLabel(/Amount in/i);
+  await amount.fill("1.25");
+  await page.getByLabel("Expires").selectOption("7d");
+
+  // "Recipient receives" mirrors the entered amount (fee is charged on top).
+  await expect(page.getByText("1.25 SOL")).toBeVisible();
+
+  await page.getByRole("button", { name: /Review transfer/i }).click();
+
+  await page.waitForURL(/\/create\?/);
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/create");
+  expect(url.searchParams.get("amount")).toBe("1.25");
+  expect(url.searchParams.get("expiry")).toBe("7d");
+  expect(url.searchParams.get("asset")).toBe("SOL");
+
+  // …and the create page opens pre-filled with exactly those values.
+  await expect(page.getByRole("heading", { name: "Create a Looter Link" })).toBeVisible();
+  await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("1.25");
+  await expect(page.getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("create page ignores a malformed prefill instead of trusting it", async ({ page }) => {
+  await mockConfigAndTokens(page);
+  await page.goto("/create?asset=not-a-mint&amount=abc&expiry=999y");
+  await expect(page.getByRole("heading", { name: "Create a Looter Link" })).toBeVisible();
+  // Falls back to safe defaults: empty amount, 24h expiry, SOL.
+  await expect(page.getByLabel("Amount", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("radio", { name: "24 hours" })).toHaveAttribute("aria-checked", "true");
+});
