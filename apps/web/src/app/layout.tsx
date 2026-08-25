@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description:
     "Create a funded, one-time claim link for SOL or supported tokens on a non-custodial Solana escrow. The recipient chooses the wallet that receives it.",
   icons: {
-    icon: "/brand/looter-mark.svg",
+    icon: "/brand/looter-mark-256.png",
     apple: "/brand/looter-apple-icon.png",
   },
   robots: { index: true, follow: true },
