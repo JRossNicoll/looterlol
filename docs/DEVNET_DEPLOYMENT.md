@@ -155,3 +155,54 @@ anchor build && anchor test # 23/23 pass
   before treating the flows as verified end-to-end (automated tests mock the
   API and cannot drive extensions).
 - **No independent audit.** Do not point this at mainnet or use real funds.
+
+---
+
+## Live devnet status (verified 2026-08-25)
+
+The public beta is deployed and serving devnet.
+
+| Item | Value |
+|---|---|
+| Vercel project | `looterlol-web` (team `team-ee393c2c`) |
+| Production URL | `https://www.looter.lol` (apex `https://looter.lol` 308-redirects to it) |
+| Network | `devnet` |
+| Program | `FCqys5M6ZqYg7Ff3uEdCgkjYgSoMVB8mZSBFPji297dc` |
+| On-chain config PDA | `FytqN8b8kAeu4f9AfwykLUCnRmn4pJZR9BLHpeLHGiiC` |
+| Protocol fee | 25 bps · not paused · 30-day max claim lifetime |
+| `/api/v1/config` | HTTP 200, `rpcHealthy: true`, `availability: "ok"` |
+| Sponsored claims | disabled |
+
+`DEVNET BETA · Test assets only · Independent audit pending` is confirmed
+rendering on all eight required surfaces: home, create, claim, dashboard,
+inbox, inbox/create, inbox/manage and the public inbox send page.
+
+### Verified devnet transactions (real, current code)
+
+| Flow | Escrow PDA | Result |
+|---|---|---|
+| SOL create → claim | `77in9QEyAUtSvwAi2owasfUPrQBktqjCSAz8yYCkv8Wu` | delivered 5,000,000 / 5,000,000 lamports, account closed |
+| SOL create → refund | `42AQnT6J8Uw8xPuqtcftKk4xwiUG3NMgKVdwg5KgWxF5` | refunded, account closed |
+| SPL create → claim | `FawtEWTtpmbepsRzHHSjFwqnDBxEybdvEwhwM8XjXSby` | delivered 10,000,000 / 10,000,000 tokens, escrow closed |
+
+Signatures: SOL claim `3fbMqPRqLFLuHhvebAwmVkEJdVRJmrxmC3NWtDZn2un42nqebXQ4nG298A89LGijZavA1CWp5LS3HhJevD4xUxZ3`,
+SOL refund `3yDY3JxM3teQFKWntKTfYknstcjmnS7yHWtAaa5vHGdS67SfVZ6vdeEQnozroinQFnB4D8D7iD1BJnHYKBQq24aK`,
+SPL claim `3cAR8mnqkG56uhVjVtrstZUgo6CnvWAWqdWBC5iSQSHqWtmE9Rj1sBD4DzuzDVta3MaNuZEQssjqaAHk9jmy5Z2s`.
+
+### Known deployment notes
+
+- **Apex vs www.** The site serves from `www.looter.lol`; the apex redirects to
+  it. `NEXT_PUBLIC_APP_URL` is the apex (`https://looter.lol`), matching
+  `BRANDING.appOrigin` and the mainnet gate. This is functionally safe: Inbox
+  registration signatures bind to the **server-issued** `appOrigin` (the client
+  signs `challenge.appOrigin`), and claim links are built from
+  `window.location.origin`, so both are self-consistent. If you want canonical
+  URLs to match the serving host exactly, make the apex the primary domain in
+  Vercel rather than changing the code.
+- **SOL only, by choice.** `SUPPORTED_SPL_TOKENS` is intentionally unset. The
+  mint allowlisted on-chain is a throwaway devnet test mint that only the admin
+  holds, so listing it would show every other user a 0 balance. To offer a real
+  SPL asset: allowlist its mint on-chain, then set `SUPPORTED_SPL_TOKENS`.
+- **No database yet.** `DATABASE_URL` is not configured, so dashboard history
+  and every Inbox route return a clean `503 Inbox database unavailable`.
+  Create / claim / refund work without it (chain-first).

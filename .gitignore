@@ -31,3 +31,7 @@ test-results/
 
 # drizzle local artifacts
 apps/web/drizzle/meta/_journal.json.bak
+
+# Vercel CLI link + pulled env (never commit)
+.vercel/
+.env.local
