@@ -31,6 +31,14 @@ export function normalizeTxError(error: unknown): NormalizedTxError {
         "You declined the signature in your wallet. No funds moved — approve the request to continue.",
     };
   }
+  if (/wrong cluster|program that does not exist|programaccountnotfound|attempt to load a program/.test(s)) {
+    return {
+      action: "failed",
+      message:
+        "This transaction was sent to the wrong Solana cluster, so the Looter program was not found there. " +
+        "Check that your wallet is set to Devnet, then try again — no funds moved.",
+    };
+  }
   if (/blockhash|block height exceeded|transaction expired|expired/.test(s)) {
     return {
       action: "blockhash-expired",

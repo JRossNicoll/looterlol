@@ -23,6 +23,7 @@ import { api, type TokenInfoDto } from "@/lib/client-api";
 import { encryptInboxPayload } from "@/lib/inbox/crypto";
 import type { InboxAnnouncementInput } from "@/lib/inbox/types";
 import { vaultExport, vaultStore } from "@/lib/vault";
+import { assertCluster, confirmTransaction, submitTransaction } from "@/lib/ghost-links/submit";
 
 interface FundedDelivery {
   claimUrl: string;
@@ -73,10 +74,9 @@ export default function InboxSendPage() {
         mint === NATIVE_SOL_SENTINEL
           ? await client.createSolClaim({ amountLamports: amountRaw, expiresAt, creator: wallet.publicKey })
           : await client.createSplClaim({ mint: new PublicKey(mint), amountRaw, expiresAt, creator: wallet.publicKey });
-      const signature = await wallet.sendTransaction(prepared.transaction, connection);
-      const latest = await connection.getLatestBlockhash("confirmed");
-      const confirmation = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
-      if (confirmation.value.err) throw new Error("The Looter Link transaction failed on-chain.");
+      await assertCluster(connection, config.genesisHash);
+      const signature = await submitTransaction(wallet, connection, prepared.transaction);
+      await confirmTransaction(connection, signature, prepared.transaction);
       const onChain = await client.getClaim(prepared.claimPda);
       if (!onChain) throw new Error("The funded claim could not be verified on Solana.");
 

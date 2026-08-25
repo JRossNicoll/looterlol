@@ -45,6 +45,7 @@ import {
 } from "@/lib/ghost-links/tx-errors";
 import { vaultStore } from "@/lib/vault";
 import { BRANDING } from "@ghost-links/shared";
+import { assertCluster, confirmTransaction, submitTransaction } from "@/lib/ghost-links/submit";
 
 const STEPS = ["Configure", "Review", "Share"];
 const NETWORK_FEE_SOL = rawToUi(NETWORK_FEE_LAMPORTS, 9);
@@ -307,14 +308,13 @@ function CreateFlow() {
         })
         .catch(() => null);
 
+      await assertCluster(connection, config.genesisHash);
       setStage("awaiting-signature");
-      const signature = await wallet.sendTransaction(prepared.transaction, connection);
+      const signature = await submitTransaction(wallet, connection, prepared.transaction);
       setStage("submitted");
 
-      const latest = await connection.getLatestBlockhash("confirmed");
       setStage("confirming");
-      const conf = await connection.confirmTransaction({ signature, ...latest }, "confirmed");
-      if (conf.value.err) throw new Error("transaction failed on-chain");
+      await confirmTransaction(connection, signature, prepared.transaction);
 
       // A wallet signature alone is not success — verify the account exists.
       const onChain = await client.getClaim(prepared.claimPda);

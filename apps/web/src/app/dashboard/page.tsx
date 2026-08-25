@@ -23,6 +23,7 @@ import { explorerTxHref, programAddress, protocolNetwork } from "@/lib/ghost-lin
 import type { GhostClaimDisplay, TransactionStage } from "@/lib/ghost-links/types";
 import { normalizeTxError } from "@/lib/ghost-links/tx-errors";
 import { vaultExport, vaultGet, vaultImport, vaultList } from "@/lib/vault";
+import { assertCluster, confirmTransaction, submitTransaction } from "@/lib/ghost-links/submit";
 
 export default function DashboardPage() {
   return (
@@ -126,13 +127,9 @@ function DashboardController() {
       tx.lastValidBlockHeight = lastValidBlockHeight;
       tx.feePayer = wallet.publicKey;
       setRefundStage("awaiting-signature");
-      const signature = await wallet.sendTransaction(tx, connection);
+      const signature = await submitTransaction(wallet, connection, tx);
       setRefundStage("confirming");
-      const conf = await connection.confirmTransaction(
-        { signature, blockhash, lastValidBlockHeight },
-        "confirmed",
-      );
-      if (conf.value.err) throw new Error("refund transaction failed");
+      await confirmTransaction(connection, signature, tx);
       await api
         .confirm({ network: protocolNetwork(), signature, publicId: refundTarget.claimAddress, kind: "refund" })
         .catch(() => null);

@@ -31,6 +31,7 @@ import type {
   TransactionStage,
 } from "@/lib/ghost-links/types";
 import { normalizeTxError } from "@/lib/ghost-links/tx-errors";
+import { assertCluster, confirmTransaction, submitTransaction } from "@/lib/ghost-links/submit";
 
 /**
  * The claim page.
@@ -197,10 +198,10 @@ function ClaimController({ claimId }: { claimId: string }) {
       tx.lastValidBlockHeight = lastValidBlockHeight;
 
       let signature: string;
-      if (wallet.publicKey && wallet.sendTransaction) {
+      if (wallet.publicKey) {
         tx.feePayer = wallet.publicKey;
         setStage("awaiting-signature");
-        signature = await wallet.sendTransaction(tx, connection);
+        signature = await submitTransaction(wallet, connection, tx);
       } else if (config.sponsoredClaimsEnabled && config.relayerPubkey && status.isNativeSol) {
         // Walletless claim: the relayer pays the network fee. The transaction
         // carries only the bearer signature, never the seed.
@@ -215,11 +216,7 @@ function ClaimController({ claimId }: { claimId: string }) {
       }
 
       setStage("confirming");
-      const conf = await connection.confirmTransaction(
-        { signature, blockhash, lastValidBlockHeight },
-        "confirmed",
-      );
-      if (conf.value.err) throw new Error("claim transaction failed");
+      await confirmTransaction(connection, signature, tx);
       await api
         .confirm({ network: config.network, signature, publicId: claimId, kind: "claim" })
         .catch(() => null);
