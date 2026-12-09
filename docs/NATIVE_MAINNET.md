@@ -1,0 +1,7 @@
+# Native mainnet payment mode
+
+Opt-in: set NEXT_PUBLIC_LOOTER_NATIVE_MODE=true in a separate preview deployment first. NEXT_PUBLIC_LOOTER_NATIVE_RPC_URL optionally specifies a browser-safe mainnet HTTPS RPC (default: public Solana RPC, which is rate limited). No Ghost Links contract or private server signer is used in this mode. Existing escrow configuration and checks are intentionally left intact for legacy deployments.
+
+This mode provides direct wallet-signed SOL and classic SPL USDC transfers, plus unfunded payment request links. The payer must approve each transaction. The payer covers Solana network fees and any required USDC associated account rent. It does not charge a platform fee, custody funds, create funded bearer links, provide refunds/expiry, or offer encrypted Inbox. Devnet funds and claims do not migrate. Legacy claim URLs return a clear error and legacy API routes are disabled in native mode. Preserve a separate devnet deployment for outstanding test claims.
+
+Before enabling production: run package builds, web typecheck, unit tests and browser tests in native mode; verify the mainnet genesis hash and RPC availability; smoke-test wallet connection, low-value SOL and USDC transfers, rejection and ambiguous confirmation behavior, request links and disabled legacy routes. Configure production only after those checks. No test should transfer funds without the wallet owner's explicit approval.
