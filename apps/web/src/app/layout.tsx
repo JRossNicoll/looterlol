@@ -7,6 +7,7 @@ import { Providers } from "@/components/providers";
 import { AppHeader } from "@/components/ghost-links/app-header";
 import { AppFooter } from "@/components/ghost-links/app-footer";
 import { BRANDING } from "@ghost-links/shared";
+import { NATIVE_MODE } from "@/lib/native-payment";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -18,10 +19,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(BRANDING.appOrigin),
   applicationName: BRANDING.productName,
   title: {
-    default: `${BRANDING.productName} — send crypto with a link`,
+    default: NATIVE_MODE ? "Looter | Solana payments" : `${BRANDING.productName} — send crypto with a link`,
     template: `%s · ${BRANDING.productName}`,
   },
-  description:
+  description: NATIVE_MODE ? "Direct SOL and USDC payments on Solana mainnet." :
     "Create a funded, one-time claim link for SOL or supported tokens on a non-custodial Solana escrow. The recipient chooses the wallet that receives it.",
   icons: {
     icon: "/brand/looter-mark-256.png",
@@ -32,8 +33,8 @@ export const metadata: Metadata = {
     type: "website",
     url: BRANDING.appOrigin,
     siteName: BRANDING.productName,
-    title: `${BRANDING.productName} — send crypto with a link`,
-    description: "Fund a one-time Solana claim link or send to an encrypted Looter Inbox.",
+    title: NATIVE_MODE ? "Looter | Solana payments" : `${BRANDING.productName} — send crypto with a link`,
+    description: NATIVE_MODE ? "Direct SOL and USDC payments on Solana mainnet." : "Fund a one-time Solana claim link or send to an encrypted Looter Inbox.",
   },
 };
 

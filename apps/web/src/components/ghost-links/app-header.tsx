@@ -10,8 +10,9 @@ import { NetworkBadge } from './network-badge'
 import { RealWalletControl } from './real-wallet-control'
 import { displayNetwork } from '@/lib/ghost-links/app-config'
 import { BRANDING } from '@ghost-links/shared'
+import { NATIVE_MODE } from '@/lib/native-payment'
 
-const navItems = [
+const navItems = NATIVE_MODE ? [{ href: '/native', label: 'Payments' }] : [
   { href: '/create', label: 'Create Link' },
   { href: '/inbox', label: 'Inbox' },
   { href: '/dashboard', label: 'Dashboard' },
@@ -26,7 +27,7 @@ const navItems = [
 export function AppHeader() {
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
-  const network = displayNetwork()
+  const network = NATIVE_MODE ? 'mainnet' : displayNetwork()
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-sm">

@@ -3,12 +3,22 @@ import { truncateAddress } from '@/lib/ghost-links/formatting'
 import { displayNetwork, programAddress as realProgramAddress } from '@/lib/ghost-links/app-config'
 import { GhostLinksLogo } from './ghost-links-logo'
 import { BRANDING } from '@ghost-links/shared'
+import { NATIVE_MODE } from '@/lib/native-payment'
 
 /**
  * Compact application footer. Network and program address come from the real
  * app configuration (NEXT_PUBLIC_ env), never fabricated.
  */
 export function AppFooter() {
+  if (NATIVE_MODE) return (
+    <footer className="border-t border-border bg-surface">
+      <div className="mx-auto flex max-w-rail flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-text-secondary sm:px-6">
+        <span className="flex items-center gap-2"><GhostLinksLogo size={24} /> Looter · Solana mainnet</span>
+        <span>Direct wallet payments · No escrow · Public on-chain transactions</span>
+        <a href="mailto:abuse@looter.lol">Report abuse</a>
+      </div>
+    </footer>
+  )
   const network = displayNetwork()
   const programAddress = realProgramAddress()
   return (
