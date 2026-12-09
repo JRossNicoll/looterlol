@@ -102,6 +102,25 @@ export function NativePayment() {
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">Solana mainnet · Direct payments</p>
           <h1 className="mt-5 text-4xl font-semibold tracking-tight md:text-6xl">Send crypto.<br/><span className="text-accent">Straight to a wallet.</span></h1>
           <p className="mt-5 text-sm leading-7 text-text-secondary">Send SOL or USDC directly, or create a shareable request for someone to pay your wallet. No custom escrow, no platform custody, and no hidden fees.</p>
+          <section aria-labelledby="platform-metrics" className="mt-8 overflow-hidden rounded-lg border border-border bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+              <h2 id="platform-metrics" className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-secondary">Platform metrics</h2>
+              <span className="rounded border border-border px-2 py-0.5 text-[10px] text-text-muted">Illustrative · unverified</span>
+            </div>
+            <dl className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              {[
+                { label: "Looter links created", value: "1,840" },
+                { label: "Total volume escrowed", value: "$48,201,495" },
+              ].map((metric) => (
+                <div key={metric.label} className="min-w-0 px-4 py-5 sm:px-5">
+                  <dt className="text-xs text-text-secondary">{metric.label}</dt>
+                  <dd className="mt-2 font-mono text-[clamp(1.25rem,2.4vw,1.65rem)] font-semibold leading-tight tracking-tight tabular-nums text-foreground">{metric.value}</dd>
+                  <div className="mt-4 h-px w-8 bg-accent/60" aria-hidden="true" />
+                </div>
+              ))}
+            </dl>
+            <p className="border-t border-border px-4 py-2.5 text-[10px] leading-relaxed text-text-muted sm:px-5">Example figures for layout preview only. Not live or verified transaction data.</p>
+          </section>
           <div className="mt-8 rounded-lg border border-border bg-surface p-5 text-sm leading-6 text-text-secondary">Mainnet uses real assets. Payments are public and irreversible once confirmed. A payment request is not a funded claim link; no funds move until a payer approves a transaction.</div>
         </section>
         <section className="space-y-5 rounded-xl border border-border bg-surface p-5 sm:p-7">
