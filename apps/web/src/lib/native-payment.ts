@@ -9,7 +9,7 @@ export type NativeAsset = "SOL" | "USDC";
 export function parseNativeAmount(value: string, asset: NativeAsset): bigint {
   const decimals = asset === "SOL" ? 9 : 6;
   if (value.length > 32 || !/^\d+(\.\d+)?$/.test(value)) throw new Error("Enter a positive decimal amount.");
-  const [whole, fraction = ""] = value.split(".");
+  const [whole = "", fraction = ""] = value.split(".");
   if (fraction.length > decimals) throw new Error("Too many decimal places.");
   const raw = BigInt(whole) * 10n ** BigInt(decimals) + BigInt(fraction.padEnd(decimals, "0"));
   if (raw <= 0n || raw > 18446744073709551615n) throw new Error("Amount is outside the supported range.");
