@@ -61,7 +61,7 @@ export function AppHeader() {
         </div>
 
         <div className="flex items-center gap-2">
-          <NetworkBadge network={network} className="hidden sm:inline-flex" />
+          {network !== 'devnet' && <NetworkBadge network={network} className="hidden sm:inline-flex" />}
           <RealWalletControl />
           <button
             type="button"
@@ -103,9 +103,11 @@ export function AppHeader() {
                 {item.label}
               </Link>
             ))}
-            <div className="mt-2 border-t border-border pt-3 sm:hidden">
-              <NetworkBadge network={network} />
-            </div>
+            {network !== 'devnet' && (
+              <div className="mt-2 border-t border-border pt-3 sm:hidden">
+                <NetworkBadge network={network} />
+              </div>
+            )}
           </div>
         </nav>
       ) : null}

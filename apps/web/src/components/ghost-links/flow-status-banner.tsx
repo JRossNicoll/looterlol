@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { TriangleAlert, WifiOff } from "lucide-react";
+import { WifiOff } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { displayNetwork } from "@/lib/ghost-links/app-config";
 
@@ -29,15 +29,15 @@ export function FlowStatusBanner() {
       {showDevnet ? (
         <div
           role="note"
-          className="flex items-center gap-2.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs"
+          className="flex flex-wrap items-center gap-2 px-1 py-1.5 text-xs text-text-secondary"
         >
-          <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+          <span className="size-1.5 shrink-0 rounded-full bg-text-muted" aria-hidden="true" />
           <p className="text-text-secondary">
-            <span className="font-semibold uppercase tracking-wider text-warning">Devnet beta</span>
+            <span className="font-medium">Test network</span>
             <span className="mx-1.5 text-text-muted">·</span>
             Test assets only
             <span className="mx-1.5 text-text-muted">·</span>
-            Independent audit pending — do not use with real funds
+            Independent audit pending · No real funds
           </p>
         </div>
       ) : null}
